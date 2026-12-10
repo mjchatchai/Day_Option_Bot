@@ -282,8 +282,15 @@ def analyze_single_ticker(ticker: str, config: Dict) -> Dict:
     allow_secondary = bool(routing_cfg.get("allow_secondary_with_high_rvol", True))
     secondary_min_rvol = float(routing_cfg.get("secondary_min_rvol", 1.5))
 
+    slope_cfg = rules.get("ema200_slope_filter", {})
+    slope_filter_enabled = bool(slope_cfg.get("enabled", True))
+    slope_lookback = max(1, int(slope_cfg.get("lookback_bars", 5)))
+    max_adverse_slope_pct = float(slope_cfg.get("max_adverse_slope_pct", 0.05))
+
     tp_sl_cfg = rules.get("tp_sl_rules", {})
     lock_profit_ratio = float(tp_sl_cfg.get("lock_profit_ratio_at_tp1", 0.45))
+    min_rr_ratio = float(tp_sl_cfg.get("min_reward_risk_ratio", 0.75))
+    max_entry_overshoot_ratio = float(tp_sl_cfg.get("max_entry_overshoot_of_tp1", 0.45))
 
     opt_rules = rules.get("option_contract_rules", {})
     min_dte = int(opt_rules.get("min_dte", 1))
@@ -500,11 +507,49 @@ def analyze_single_ticker(ticker: str, config: Dict) -> Dict:
             else round(spot, 2)
         )
 
-    # 5. Detect Reversal Candlestick & Volume RVOL
+    # 5. Detect Reversal Candlestick & Volume RVOL + Anti-Chase / Min R:R Geometry Guard
     candle_check = detect_reversal_candle(
         curr_df, trend_direction, active_lvl_price, rng
     )
     rvol_passed = (curr_rvol >= min_rvol) if vol_filter_enabled else True
+
+    # EMA200 Slope / Macro Momentum Alignment Filter:
+    # Prevents counter-trend knife-catching when EMA200 itself is sloping against the trade
+    if slope_filter_enabled and len(df) > slope_lookback:
+        ema_prev = float(df["EMA200"].iloc[-1 - slope_lookback])
+        if pd.notna(ema_prev) and ema_prev > 0:
+            ema_slope_pct = ((ema200 - ema_prev) / ema_prev) * 100.0
+            if trend_direction == "DOWNTREND":
+                slope_passed = ema_slope_pct <= max_adverse_slope_pct
+            else:
+                slope_passed = ema_slope_pct >= -max_adverse_slope_pct
+        else:
+            slope_passed = True
+    else:
+        slope_passed = True
+    # Reject entries where spot has already blown past TP1/TP2 or past SL, or where remaining R:R to TP2 is too small
+    if trend_direction == "DOWNTREND":
+        full_tp1_dist = max(0.01, active_lvl_price - tp1_price)
+        rem_tp1 = spot - tp1_price
+        rem_tp2 = spot - tp2_price
+        risk_to_sl = sl_price - spot
+        geometry_valid = (
+            (tp2_price < tp1_price < spot < sl_price)
+            and (rem_tp1 >= full_tp1_dist * (1.0 - max_entry_overshoot_ratio))
+            and (risk_to_sl > 0)
+            and ((rem_tp2 / risk_to_sl) >= min_rr_ratio)
+        )
+    else:
+        full_tp1_dist = max(0.01, tp1_price - active_lvl_price)
+        rem_tp1 = tp1_price - spot
+        rem_tp2 = tp2_price - spot
+        risk_to_sl = spot - sl_price
+        geometry_valid = (
+            (sl_price < spot < tp1_price < tp2_price)
+            and (rem_tp1 >= full_tp1_dist * (1.0 - max_entry_overshoot_ratio))
+            and (risk_to_sl > 0)
+            and ((rem_tp2 / risk_to_sl) >= min_rr_ratio)
+        )
 
     # 6. Price Real-Time Option Contract via Black-Scholes (Zero 15m Delay)
     opt_quote = select_and_price_realtime_option(
@@ -550,11 +595,22 @@ def analyze_single_ticker(ticker: str, config: Dict) -> Dict:
     elif gap_filter_enabled and morning_gap_pct > max_gap_pct and dist_active_pct > 1.5:
         status = "GAP_SKIP"
         status_thai = f"⚠️ เปิดกระโดด Gap {morning_gap_pct:.2f}% ห่างกรอบ Fibo เมื่อวาน (แนะนำข้าม)"
-    elif candle_check["confirmed"] and rvol_passed and opt_quote_dict:
+    elif candle_check["confirmed"] and rvol_passed and opt_quote_dict and geometry_valid and slope_passed:
         status = "ACTIONABLE"
         status_thai = (
             f"🔥 สัญญาณเข้าเทรด {option_action} ที่ Fibo {active_lvl_key} "
             f"(แท่งกลับตัว + RVOL {curr_rvol:.2f}x)"
+        )
+    elif candle_check["confirmed"] and rvol_passed and not geometry_valid:
+        status = "WATCHING"
+        status_thai = (
+            f"⏭️ ราคาวิ่งเลยจุดเข้าที่ได้เปรียบของ Fibo {active_lvl_key} ไปแล้ว "
+            f"(ไม่ไล่ราคา — รอย่อทดสอบใหม่)"
+        )
+    elif candle_check["confirmed"] and rvol_passed and not slope_passed:
+        status = "NEAR_SETUP"
+        status_thai = (
+            f"⏳ ทดสอบ Fibo {active_lvl_key} แล้ว แต่ความชัน EMA200 ยังสวนทาง — รอแนวโน้มนิ่งก่อนเข้า"
         )
     elif candle_check["touched"] or dist_active_pct <= 0.45:
         status = "NEAR_SETUP"
