@@ -43,11 +43,18 @@
       "blackout_days_before": 2,
       "blackout_days_after": 1
     },
+    "ema200_slope_filter": {
+      "enabled": true,
+      "lookback_bars": 5,
+      "max_adverse_slope_pct": 0.05
+    },
     "tp_sl_rules": {
       "sl_mode": "NEXT_FIBO_LINE",
       "tp1_mode": "NEXT_FIBO_LINE_LOCK_PROFIT",
       "tp2_mode": "SECOND_FIBO_LINE_RUNNER",
       "lock_profit_ratio_at_tp1": 0.45,
+      "min_reward_risk_ratio": 0.75,
+      "max_entry_overshoot_of_tp1": 0.45,
       "force_eod_flush_est": "15:45"
     },
     "option_contract_rules": {
@@ -63,6 +70,8 @@
     "enabled": true,
     "starting_balance_usd": 5000.0,
     "auto_enter_actionable": true,
+    "entry_start_ny_hm": [9, 35],
+    "entry_end_ny_hm": [11, 30],
     "etf_friction_per_contract_usd": 3.0,
     "stock_friction_per_contract_usd": 5.0
   }
