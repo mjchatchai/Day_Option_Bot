@@ -259,10 +259,12 @@ def _compute_safe_lock_sl(
     tp1_u: float,
     candidate_lock: Optional[float] = None,
     lock_ratio: float = 0.45,
+    min_underlying_profit_cushion: float = 0.0,
 ) -> float:
     """
     Guarantee trailing SL after TP1 sits on the profitable side of entry_underlying
-    toward tp1_underlying (preventing TP1_TRAIL_WIN from locking in a losing underlying level).
+    toward tp1_underlying (preventing TP1_TRAIL_WIN from locking in a losing underlying level)
+    and clears Ask-spread + friction when possible.
     """
     if opt_type == "PUT":
         anchored = (
@@ -270,18 +272,30 @@ def _compute_safe_lock_sl(
             if entry_u > tp1_u
             else round(entry_u, 2)
         )
+        base_lock = anchored
         if candidate_lock is not None and tp1_u <= float(candidate_lock) < entry_u:
-            return round(float(candidate_lock), 2)
-        return min(anchored, round(entry_u, 2))
+            base_lock = round(float(candidate_lock), 2)
+        else:
+            base_lock = min(anchored, round(entry_u, 2))
+        if min_underlying_profit_cushion > 0 and entry_u > tp1_u:
+            fee_safe_lock = round(max(tp1_u, entry_u - min_underlying_profit_cushion), 2)
+            base_lock = min(base_lock, fee_safe_lock)
+        return base_lock
     else:
         anchored = (
             round(entry_u + (tp1_u - entry_u) * lock_ratio, 2)
             if entry_u < tp1_u
             else round(entry_u, 2)
         )
+        base_lock = anchored
         if candidate_lock is not None and entry_u < float(candidate_lock) <= tp1_u:
-            return round(float(candidate_lock), 2)
-        return max(anchored, round(entry_u, 2))
+            base_lock = round(float(candidate_lock), 2)
+        else:
+            base_lock = max(anchored, round(entry_u, 2))
+        if min_underlying_profit_cushion > 0 and entry_u < tp1_u:
+            fee_safe_lock = round(min(tp1_u, entry_u + min_underlying_profit_cushion), 2)
+            base_lock = max(base_lock, fee_safe_lock)
+        return base_lock
 
 
 def update_paper_portfolio(
@@ -319,8 +333,14 @@ def update_paper_portfolio(
         should_enforce_window = bool(enforce_window) and bool(
             paper_cfg.get("enforce_2h_window", True)
         )
+        raw_start_hm = paper_cfg.get("entry_start_ny_hm", [9, 35])
+        raw_end_hm = paper_cfg.get("entry_end_ny_hm", [11, 30])
+        start_hm = (int(raw_start_hm[0]), int(raw_start_hm[1]))
+        end_hm = (int(raw_end_hm[0]), int(raw_end_hm[1]))
         within_entry_window = (
-            True if not should_enforce_window else is_within_2h_window_ny()
+            True
+            if not should_enforce_window
+            else is_within_2h_window_ny(start_hm=start_hm, end_hm=end_hm)
         )
 
         scan_map = {
@@ -368,16 +388,37 @@ def update_paper_portfolio(
             exit_u = None
 
             # Force EOD flush FIRST if trading date changed (Zero Overnight Risk rule)
+            entry_opt_val = float(pos.get("entry_option_price", curr_opt_mark))
+            abs_delta = max(0.25, abs(float(pos.get("delta", 0.55))))
+            spread_gap = max(0.0, entry_opt_val - float(pos.get("theo_at_entry", entry_opt_val)))
+            min_opt_gain_per_sh = spread_gap + (friction / 100.0) + 0.01
+            min_u_cushion = round(min_opt_gain_per_sh / abs_delta, 2)
+
+            # Check estimated option value at TP1 level so wide-spread/tiny-TP1 trades don't lock in a fee loss
+            tp1_opt_est = black_scholes_price(
+                spot=tp1_u,
+                strike=float(pos["strike"]),
+                dte_days=max(1, int(pos.get("dte", 3))),
+                iv=float(pos.get("iv", 0.35)),
+                option_type=opt_type,
+            )
+            tp1_clears_fees = ((tp1_opt_est - entry_opt_val) * 100.0 * contracts - (friction * contracts)) > 0
+
             if curr_date and pos_date and curr_date != pos_date:
                 exit_u = spot
                 exit_reason = "EOD_FORCE_FLUSH"
             elif opt_type == "PUT":
-                if spot <= tp2_u:
+                if tp2_u < entry_u and spot <= tp2_u:
                     exit_u = tp2_u
                     exit_reason = "TP2_FULL_WIN"
-                elif not pos.get("tp1_hit") and spot <= tp1_u:
+                elif (
+                    not pos.get("tp1_hit")
+                    and tp1_u < entry_u
+                    and spot <= tp1_u
+                    and tp1_clears_fees
+                ):
                     safe_lock = _compute_safe_lock_sl(
-                        "PUT", entry_u, tp1_u, lock_sl_u, lock_ratio
+                        "PUT", entry_u, tp1_u, lock_sl_u, lock_ratio, min_u_cushion
                     )
                     pos["tp1_hit"] = True
                     pos["lock_sl_after_tp1"] = safe_lock
@@ -389,12 +430,17 @@ def update_paper_portfolio(
                         "TP1_TRAIL_WIN" if pos.get("tp1_hit") else "SL_LOSS"
                     )
             else:  # CALL
-                if spot >= tp2_u:
+                if tp2_u > entry_u and spot >= tp2_u:
                     exit_u = tp2_u
                     exit_reason = "TP2_FULL_WIN"
-                elif not pos.get("tp1_hit") and spot >= tp1_u:
+                elif (
+                    not pos.get("tp1_hit")
+                    and tp1_u > entry_u
+                    and spot >= tp1_u
+                    and tp1_clears_fees
+                ):
                     safe_lock = _compute_safe_lock_sl(
-                        "CALL", entry_u, tp1_u, lock_sl_u, lock_ratio
+                        "CALL", entry_u, tp1_u, lock_sl_u, lock_ratio, min_u_cushion
                     )
                     pos["tp1_hit"] = True
                     pos["lock_sl_after_tp1"] = safe_lock
@@ -467,6 +513,15 @@ def update_paper_portfolio(
                 opt_type = "PUT" if "PUT" in str(item.get("option_action", "")) else "CALL"
                 entry_u = float(plan["entry_underlying"])
                 tp1_u = float(plan["tp1_underlying"])
+                tp2_u_new = float(plan["tp2_underlying"])
+                sl_u_new = float(plan["sl_underlying"])
+
+                # Hard guard in paper_trader against inverted TP/SL geometry
+                if opt_type == "PUT" and not (tp2_u_new < tp1_u < entry_u < sl_u_new):
+                    continue
+                if opt_type == "CALL" and not (sl_u_new < entry_u < tp1_u < tp2_u_new):
+                    continue
+
                 safe_lock = _compute_safe_lock_sl(
                     opt_type, entry_u, tp1_u, plan.get("lock_sl_after_tp1"), lock_ratio
                 )
@@ -486,14 +541,15 @@ def update_paper_portfolio(
                     "current_underlying": entry_u,
                     "tp1_underlying": tp1_u,
                     "lock_sl_after_tp1": safe_lock,
-                    "tp2_underlying": float(plan["tp2_underlying"]),
-                    "sl_underlying": float(plan["sl_underlying"]),
+                    "tp2_underlying": tp2_u_new,
+                    "sl_underlying": sl_u_new,
                     "tp1_hit": False,
                     "expiration": oq["expiration"],
                     "dte": int(oq["dte"]),
                     "strike": float(oq["strike"]),
                     "iv": float(oq["iv"]),
                     "delta": float(oq["delta"]),
+                    "theo_at_entry": float(oq.get("realtime_theo_price", oq["est_ask"])),
                     "entry_option_price": float(oq["est_ask"]),
                     "current_option_price": float(oq["realtime_theo_price"]),
                     "contracts": int(oq["recommended_contracts"]),
