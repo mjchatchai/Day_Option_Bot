@@ -274,32 +274,36 @@ def format_signal_card(item: Dict) -> str:
 
     raw_act = str(item.get("option_action", ""))
     act = _esc(raw_act)
-    emoji = "📉" if "PUT" in raw_act else "📈"
+    is_put = "PUT" in raw_act
+    emoji = "📉" if is_put else "📈"
     if status == "ACTIONABLE":
         status_tag = "🔥 เข้าทันที"
     elif status == "EARNINGS_BLACKOUT":
-        status_tag = "🚫 งดเทรดใกล้งบ"
+        status_tag = "🚫 งบ"
     elif status == "GAP_SKIP":
-        status_tag = "⏭️ GAP_SKIP"
+        status_tag = "⏭️ Gap"
+    elif item.get("vwap_obstructed"):
+        status_tag = "🚧 VWAP ขวาง"
     else:
-        status_tag = f"👀 รอแตะ ${float(plan['fibo_entry_price']):.2f}"
+        status_tag = f"👀 รอ ${float(plan['fibo_entry_price']):.2f}"
 
     fibo_lvl = _esc(plan["fibo_entry_level"])
     exp = _esc(oq["expiration"])
     opt_type = _esc(oq["option_type"])
+    sl_verb = "ทะลุ" if is_put else "หลุด"
 
     lines = [
-        f"🎫 <b>{tk} — {act} {emoji}</b> [{status_tag} | Fibo {fibo_lvl}]",
-        f"• <b>สัญญา:</b> <code>{tk} {exp} ${float(oq['strike']):.2f} {opt_type}</code> ({int(oq['dte'])} DTE | Δ {float(oq['delta']):+.2f})",
-        f"• <b>ราคาเข้า (Real-Time):</b> <code>~${float(oq['realtime_theo_price']):.2f}</code> (Limit ไม่เกิน <code>${float(oq['max_limit_buy']):.2f}</code>)",
-        f"• ✅ <b>TP1:</b> <code>${float(oq['tp1_option_price']):.2f}</code> ({float(oq['tp1_gain_pct']):+.1f}%) | 🚀 <b>TP2:</b> <code>${float(oq['tp2_option_price']):.2f}</code> ({float(oq['tp2_gain_pct']):+.1f}%)",
-        f"• 🛑 <b>SL:</b> <code>${float(oq['sl_option_price']):.2f}</code> ({float(oq['sl_loss_pct']):+.1f}%) <i>(คัทเมื่อหุ้นทะลุ ${float(plan['sl_underlying']):.2f})</i>",
+        f"{emoji} <b>{tk} — {act}</b> | {status_tag} ({fibo_lvl})",
+        f"🎫 <code>{exp} ${float(oq['strike']):.2f} {opt_type}</code> ({int(oq['dte'])}D | Δ {float(oq['delta']):+.2f})",
+        f"💵 เข้า <code>~${float(oq['realtime_theo_price']):.2f}</code> | Max <code>${float(oq['max_limit_buy']):.2f}</code>",
+        f"🎯 TP1 <code>${float(oq['tp1_option_price']):.2f}</code> ({float(oq['tp1_gain_pct']):+.1f}%) • TP2 <code>${float(oq['tp2_option_price']):.2f}</code> ({float(oq['tp2_gain_pct']):+.1f}%)",
+        f"🛑 SL <code>${float(oq['sl_option_price']):.2f}</code> ({float(oq['sl_loss_pct']):+.1f}%) <i>(หุ้น{sl_verb} ${float(plan['sl_underlying']):.2f})</i>",
     ]
     return "\n".join(lines)
 
 
 def build_scan_telegram_report(scan_output: Dict, paper_summary: Dict) -> str:
-    """Concise Telegram report showing only recommended Option contracts."""
+    """Ultra-concise mobile-friendly Telegram report showing recommended Option contracts."""
     kpis = paper_summary.get("kpis", {})
     results: List[Dict] = scan_output.get("results", [])
 
@@ -318,8 +322,8 @@ def build_scan_telegram_report(scan_output: Dict, paper_summary: Dict) -> str:
 
     ts_esc = _esc(scan_output.get("timestamp", ""))
     msg = [
-        f"⚡ <b>DAY OPTION — สัญญาแนะนำ ({ts_esc})</b>",
-        "━━━━━━━━━━━━━━━━━━━━━━",
+        f"⚡ <b>DAY OPTION</b> ({ts_esc})",
+        "━━━━━━━━━━━━━━",
     ]
 
     if picks:
@@ -327,19 +331,18 @@ def build_scan_telegram_report(scan_output: Dict, paper_summary: Dict) -> str:
             msg.append(format_signal_card(item))
             msg.append("")
     else:
-        msg.append("ℹ️ <b>ไม่มีสัญญาณพร้อมเทรดในรอบนี้</b>")
+        msg.append("ℹ️ <b>ยังไม่มีสัญญาณพร้อมเทรด</b>")
+        summary_parts = []
         for r in results:
             r_tk = _esc(r.get("ticker", "UNKNOWN"))
             r_st = _esc(r.get("status", "UNKNOWN"))
-            spot = r.get("spot_price")
-            spot_str = f" (${float(spot):.2f})" if isinstance(spot, (int, float)) else ""
-            reason = r.get("reason")
-            reason_str = f" — {_esc(reason)}" if reason else ""
-            msg.append(f"• <b>{r_tk}</b>: <code>{r_st}</code>{spot_str}{reason_str}")
+            summary_parts.append(f"{r_tk}: <code>{r_st}</code>")
+        if summary_parts:
+            msg.append("• " + " | ".join(summary_parts))
         msg.append("")
 
     msg.append(
-        f"🏆 <b>Paper Win Rate:</b> <code>{float(kpis.get('win_rate_pct', 0.0)):.1f}%</code> "
-        f"({int(kpis.get('wins', 0))}W/{int(kpis.get('losses', 0))}L | Net <code>${float(kpis.get('net_pnl_usd', 0.0)):+,.2f}</code>)"
+        f"🏆 Paper: <code>{float(kpis.get('win_rate_pct', 0.0)):.1f}%</code> "
+        f"({int(kpis.get('wins', 0))}W/{int(kpis.get('losses', 0))}L | <code>${float(kpis.get('net_pnl_usd', 0.0)):+,.2f}</code>)"
     )
     return "\n".join(msg)

@@ -142,10 +142,9 @@ def run_continuous_30s_loop(
                 tk_esc = html.escape(str(closed.get("ticker", "")), quote=False)
                 act_esc = html.escape(str(closed.get("option_action", "")), quote=False)
                 msg = (
-                    f"{outcome_emoji} <b>[ปิดจบ 2 ชม. แรก] {tk_esc} ({act_esc})</b>\n"
-                    f"• <b>ราคา Option:</b> เข้า <code>${closed['entry_option_price']:.2f}</code> → ออก <code>${closed['exit_option_price']:.2f}</code>\n"
-                    f"• <b>กำไร/ขาดทุนสุทธิ:</b> <code>${closed['net_pnl_usd']:+,.2f}</code>\n"
-                    f"• <b>Paper Win Rate:</b> <code>{flush_res['kpis']['win_rate_pct']:.1f}%</code>"
+                    f"{outcome_emoji} <b>{tk_esc} ({act_esc})</b> [ปิดจบ 2 ชม.]\n"
+                    f"💵 <code>${closed['entry_option_price']:.2f}</code> → <code>${closed['exit_option_price']:.2f}</code> | Net <code>${closed['net_pnl_usd']:+,.2f}</code>\n"
+                    f"🏆 Paper: <code>{flush_res['kpis']['win_rate_pct']:.1f}%</code> ({flush_res['kpis']['wins']}W/{flush_res['kpis']['losses']}L)"
                 )
                 _notify_or_warn(msg, f"session_end_flush:{closed.get('ticker', '')}")
             break
