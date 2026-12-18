@@ -1,18 +1,16 @@
 {
   "bot_name": "Day Option (Bot Option Daytrade)",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "watchlist": {
     "etf_index": [
-      "SPY",
-      "QQQ"
+      "SPY"
     ],
     "golden_stocks": [
       "AMD",
       "PLTR",
       "META",
       "NVDA",
-      "AAPL",
-      "AMZN"
+      "AAPL"
     ]
   },
   "strategy_rules": {
@@ -32,7 +30,10 @@
     "volume_filter": {
       "enabled": true,
       "vol_ma_period": 20,
-      "min_rvol": 1.15
+      "min_rvol": 1.35
+    },
+    "vwap_obstruction_filter": {
+      "enabled": true
     },
     "gap_filter": {
       "enabled": true,
@@ -58,8 +59,8 @@
       "force_eod_flush_est": "15:45"
     },
     "option_contract_rules": {
-      "min_dte": 1,
-      "max_dte": 7,
+      "min_dte": 3,
+      "max_dte": 10,
       "target_abs_delta": 0.58,
       "max_spread_pct": 4.5,
       "default_contracts_under_80": 2,
