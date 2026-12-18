@@ -327,9 +327,11 @@ def build_scan_telegram_report(scan_output: Dict, paper_summary: Dict) -> str:
     ]
 
     if picks:
-        for item in picks:
+        for idx, item in enumerate(picks):
             msg.append(format_signal_card(item))
-            msg.append("")
+            if idx < len(picks) - 1:
+                msg.append("──────────────")
+        msg.append("━━━━━━━━━━━━━━")
     else:
         msg.append("ℹ️ <b>ยังไม่มีสัญญาณพร้อมเทรด</b>")
         summary_parts = []
