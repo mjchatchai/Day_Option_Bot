@@ -282,7 +282,7 @@ def format_signal_card(item: Dict) -> str:
         status_tag = "🚫 งบ"
     elif status == "GAP_SKIP":
         status_tag = "⏭️ Gap"
-    elif item.get("vwap_obstructed"):
+    elif status == "NEAR_SETUP" and item.get("vwap_obstructed"):
         status_tag = "🚧 VWAP ขวาง"
     else:
         status_tag = f"👀 รอ ${float(plan['fibo_entry_price']):.2f}"

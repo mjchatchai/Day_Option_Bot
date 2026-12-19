@@ -329,6 +329,8 @@ def make_intraday_2m_df(
     morning_gap_pct: Optional[float] = None,
     gap_direction: str = "UP",
     spot_override: Optional[float] = None,
+    vwap_obstructed: bool = False,
+    drift_px_override: Optional[float] = None,
     tz_mode: str = "NY",
     multiindex: bool = False,
     ticker: str = "AMD",
@@ -397,13 +399,17 @@ def make_intraday_2m_df(
         first_open = prev_close
 
     # Baseline drift level for early curr bars (stays on intended EMA side, away from active_level until end)
-    drift_px = spot_override if spot_override is not None else (
-        active_level - 1.20 if trend == "DOWNTREND" else active_level + 1.20
-    )
-    if candle_mode == "NO_TOUCH":
+    # v2.1.0: offset by 1.80 so default unobstructed fixtures keep VWAP beyond TP1 unless vwap_obstructed=True
+    if drift_px_override is not None:
+        drift_px = drift_px_override
+    elif vwap_obstructed:
+        drift_px = active_level - 0.60 if trend == "DOWNTREND" else active_level + 0.60
+    elif candle_mode == "NO_TOUCH":
         drift_px = spot_override if spot_override is not None else (
             active_level - 3.00 if trend == "DOWNTREND" else active_level + 3.00
         )
+    else:
+        drift_px = active_level - 1.80 if trend == "DOWNTREND" else active_level + 1.80
 
     for j in range(len(curr_idx)):
         o = first_open if j == 0 else drift_px

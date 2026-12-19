@@ -293,7 +293,7 @@ def test_t2_f11_empty_picks_renders_summary_without_crash():
         ],
     }
     report = telegram_notifier.build_scan_telegram_report(scan_out, {"kpis": {"win_rate_pct": 0.0, "wins": 0, "losses": 0, "net_pnl_usd": 0.0}})
-    assert "Paper Win Rate" in report
+    assert "🏆 Paper:" in report  # v2.1.0: concise Paper footer
     assert "0" in report or "ไม่มี" in report or "ไม่พบ" in report or "BLACKOUT" in report
 
 
@@ -332,7 +332,7 @@ def test_t2_f11_missing_option_quote_in_near_setup_skipped_safely():
         "results": [{"ticker": "AMD", "status": "NEAR_SETUP", "option_action": "BUY CALL"}],
     }
     report = telegram_notifier.build_scan_telegram_report(scan_out, {"kpis": {}})
-    assert "Paper Win Rate" in report
+    assert "🏆 Paper:" in report  # v2.1.0: concise Paper footer
 
 
 def test_t2_f11_network_timeout_logs_and_returns_false(monkeypatch, telegram_mock, capsys, caplog):
@@ -609,3 +609,36 @@ def test_t2_f14_formatting_negative_pnl_negative_tp_positive_delta_and_dedup():
     assert res_dup["telegramSends"] == []
     res_empty = run_gas_function("doPost({parameter: {market: 'DAY_OPTION'}})")
     assert res_empty["result"]["content"] == "OK"
+
+
+def test_t2_v210_watching_vwap_tag_isolation_and_empty_quote_guard():
+    # Python: WATCHING with vwap_obstructed=True emits 👀 รอ, NOT 🚧 VWAP ขวาง
+    watch_item = _make_actionable_scan_item(ticker="AMD", spot=105.20, status="WATCHING")
+    watch_item["vwap_obstructed"] = True
+    py_watch = telegram_notifier.format_signal_card(watch_item)
+    assert "🚧 VWAP ขวาง" not in py_watch
+    assert "👀 รอ $105.20" in py_watch
+
+    near_item = _make_actionable_scan_item(ticker="AMD", spot=105.20, status="NEAR_SETUP")
+    near_item["vwap_obstructed"] = True
+    py_near = telegram_notifier.format_signal_card(near_item)
+    assert "🚧 VWAP ขวาง" in py_near
+
+    # GAS: WATCHING with vwap_obstructed=True emits 👀 รอ, and {} option_quote in /fibo triggers scan_once
+    empty_item = {"ticker": "PLTR", "status": "ACTIONABLE", "option_action": "BUY CALL", "trade_plan": {"fibo_entry_level": "0.618"}, "option_quote": {}}
+    b64_scan = base64.b64encode(json.dumps({"results": [watch_item, empty_item]}).encode("utf-8")).decode("ascii")
+
+    res_watch = run_gas_function(
+        f"doPost({json.dumps({'parameter': {'market': 'DAY_OPTION'}, 'postData': {'contents': json.dumps({'update_id': 8101, 'message': {'chat': {'id': 8964251574}, 'text': '/fibo AMD'}})}})})",
+        mock_responses=[{"match": "config/latest_scan.json", "status": 200, "body": {"sha": "s1", "content": b64_scan}}],
+    )
+    gas_watch = res_watch["telegramSends"][0]["body"]["text"]
+    assert "🚧 VWAP ขวาง" not in gas_watch
+    assert "👀 รอ $105.20" in gas_watch
+
+    res_empty_fibo = run_gas_function(
+        f"doPost({json.dumps({'parameter': {'market': 'DAY_OPTION'}, 'postData': {'contents': json.dumps({'update_id': 8102, 'message': {'chat': {'id': 8964251574}, 'text': '/fibo PLTR'}})}})})",
+        mock_responses=[{"match": "config/latest_scan.json", "status": 200, "body": {"sha": "s1", "content": b64_scan}}],
+    )
+    assert len(res_empty_fibo["githubDispatches"]) == 1
+    assert res_empty_fibo["githubDispatches"][0]["body"]["inputs"]["mode"] == "scan_once"

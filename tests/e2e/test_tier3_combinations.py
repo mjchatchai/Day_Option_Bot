@@ -143,8 +143,8 @@ def test_t3_06_f9_f7_f8_f10_ny_midnight_bangkok_utc_skew(sample_config, mock_yfi
     # 2026-11-18 19:05 EST == 2026-11-19 00:05 UTC == 2026-11-19 07:05 Bangkok
     freeze_ny_time(datetime(2026, 11, 18, 19, 5))
     df = make_intraday_2m_df(prev_date="2026-11-17", curr_date="2026-11-18", trend="UPTREND", active_level=105.20, rvol_target=1.35)
-    exp = "2026-11-19"
-    chain_calls = make_option_chain_df(spot=105.20, option_type="CALL", strikes=[104.0, 105.0, 106.0], dte_days=1)
+    exp = "2026-11-21"  # v2.1.0: min_dte raised from 1 to 3 (3 DTE in NY 2026-11-18, 2 DTE in UTC/TH 2026-11-19)
+    chain_calls = make_option_chain_df(spot=105.20, option_type="CALL", strikes=[104.0, 105.0, 106.0], dte_days=3)
     mock_yfinance_factory({
         "AMD": {
             "history_2m": df,
@@ -158,7 +158,7 @@ def test_t3_06_f9_f7_f8_f10_ny_midnight_bangkok_utc_skew(sample_config, mock_yfi
     amd = scan["results"][0]
     assert amd["earnings"]["days_until_earnings"] == 3
     assert amd["earnings"]["is_blackout"] is False
-    assert amd["option_quote"]["dte"] == 1
+    assert amd["option_quote"]["dte"] == 3  # v2.1.0: min_dte=3 selects NY 3-DTE contract (rejected under Bangkok date)
     assert "ET" in scan["timestamp"]
 
     # Force window open check separately with enforce_window=False to verify trading_date uses NY 2026-11-18
@@ -361,7 +361,7 @@ def test_t3_16_f14_gas_fibo_card_matches_latest_scan_schema():
     card = res["telegramSends"][0]["body"]["text"]
     assert "AMD" in card
     assert f"${item['option_quote']['strike']:.2f}" in card
-    assert f"{item['option_quote']['dte']} DTE" in card
+    assert f"{item['option_quote']['dte']}D" in card  # v2.1.0: compact {dte}D format
     assert "TP1" in card and "TP2" in card and "SL" in card
 
 

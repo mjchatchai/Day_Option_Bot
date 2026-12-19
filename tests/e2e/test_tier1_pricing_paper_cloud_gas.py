@@ -296,7 +296,8 @@ def test_t1_f09_flattens_multiindex_and_dedups_sorts():
 
 
 def test_t1_f09_rate_limit_retry_succeeds_on_second_attempt(sample_config, mock_yfinance_factory):
-    valid_df = make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, rvol_target=1.30)
+    # v2.1.0: min_rvol raised from 1.15 to 1.35
+    valid_df = make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, rvol_target=1.40)
     attempts = {"n": 0}
 
     def _flaky_history(period="5d", interval="2m"):
@@ -623,7 +624,7 @@ def test_t1_f12_loop_deduplicates_actionable_alerts_and_sends_close_alerts(
     )
 
     texts = [c["json"]["text"] for c in tg["calls"] if c["method"] == "POST"]
-    signal_cards = [t for t in texts if t.startswith("🎫 <b>AMD")]
+    signal_cards = [t for t in texts if t.startswith("📈 <b>AMD")]  # v2.1.0: BUY CALL card starts with 📈
     close_alerts = [t for t in texts if "[PAPER TRADE CLOSED]" in t]
     assert len(signal_cards) == 1
     assert len(close_alerts) == 1
@@ -671,7 +672,7 @@ def test_t1_f12_loop_session_end_runs_final_mtm_flush_and_rebuilds_dashboard(
     assert len(state["closed_positions"]) == 1
     assert state["closed_positions"][0]["exit_reason"] == "2H_WINDOW_CLOSE"
     texts = [c["json"]["text"] for c in tg["calls"] if c["method"] == "POST"]
-    assert any("[ปิดจบ 2 ชม. แรก]" in t for t in texts)
+    assert any("[ปิดจบ 2 ชม.]" in t for t in texts)  # v2.1.0: shortened 2h flush tag
     assert os.path.exists(dashboard_builder.DASHBOARD_PATH)
     html_text = open(dashboard_builder.DASHBOARD_PATH, encoding="utf-8").read()
     assert "AMD" in html_text
@@ -742,6 +743,16 @@ def test_t1_f13_commit_step_stages_config_and_docs():
     run_cmd = commit_steps[0]["run"]
     assert "git add config/ docs/" in run_cmd
     assert "git diff --staged --quiet" in run_cmd
+
+    # v2.1.0: fetch-depth: 0, scan_once discarding paper_trades.json before staging, and explicit exit 1 on retry failure
+    checkout_step = next(s for s in steps if "Checkout" in str(s.get("name", "")))
+    assert checkout_step["with"]["fetch-depth"] == 0
+    assert "git checkout -- config/paper_trades.json || true" in run_cmd
+    assert run_cmd.index("git checkout -- config/paper_trades.json || true") < run_cmd.index(
+        "git add config/latest_scan.json docs/ || true"
+    )
+    assert 'if [ "$PUSHED" != "true" ]; then' in run_cmd
+    assert "exit 1" in run_cmd
 
 
 # ===========================================================================
@@ -852,3 +863,38 @@ def test_t1_f14_doget_setup_day_option_creates_5m_trigger():
     day_trigs = [t for t in res["triggers"] if t["handlerFunction"] == "triggerDayOptionMarketOpen"]
     assert len(day_trigs) == 1
     assert day_trigs[0]["everyMinutes"] == 5
+
+
+def test_t1_v210_gas_scan_snapshot_cards_dividers_and_neutral_fibo():
+    act_call = _make_actionable_scan_item(ticker="AMD", spot=105.20, action="BUY CALL", status="ACTIONABLE")
+    near_put_obs = _make_actionable_scan_item(ticker="NVDA", spot=106.18, action="BUY PUT", status="NEAR_SETUP")
+    near_put_obs["vwap_obstructed"] = True
+    empty_oq = {"ticker": "PLTR", "status": "ACTIONABLE", "option_action": "BUY CALL", "trade_plan": {"fibo_entry_level": "0.618"}, "option_quote": {}}
+    neutral_spy = {"ticker": "SPY", "status": "NEUTRAL", "spot_price": 590.0, "ema200": 590.0, "option_quote": {}}
+
+    scan_json = {"timestamp": "2026-11-18 10:00:00 ET", "results": [empty_oq, act_call, near_put_obs, neutral_spy]}
+    b64_scan = base64.b64encode(json.dumps(scan_json).encode("utf-8")).decode("ascii")
+
+    upd_scan = {"update_id": 6101, "message": {"chat": {"id": 8964251574}, "text": "/scan"}}
+    res_scan = run_gas_function(
+        f"doPost({json.dumps({'parameter': {'market': 'DAY_OPTION'}, 'postData': {'contents': json.dumps(upd_scan)}})})",
+        mock_responses=[{"match": "config/latest_scan.json", "status": 200, "body": {"sha": "s1", "content": b64_scan}}],
+    )
+    snap = res_scan["telegramSends"][0]["body"]["text"]
+    assert "⚡ <b>DAY OPTION</b> (2026-11-18 10:00:00 ET)" in snap
+    assert "━━━━━━━━━━━━━━" in snap
+    assert "──────────────" in snap
+    assert "🔥 เข้าทันที" in snap
+    assert "🚧 VWAP ขวาง" in snap
+    assert "(3D | Δ" in snap
+    assert "หุ้นหลุด" in snap
+    assert "หุ้นทะลุ" in snap
+    assert "PLTR" not in snap
+
+    upd_neutral = {"update_id": 6102, "message": {"chat": {"id": 8964251574}, "text": "/fibo SPY"}}
+    res_neutral = run_gas_function(
+        f"doPost({json.dumps({'parameter': {'market': 'DAY_OPTION'}, 'postData': {'contents': json.dumps(upd_neutral)}})})",
+        mock_responses=[{"match": "config/latest_scan.json", "status": 200, "body": {"sha": "s1", "content": b64_scan}}],
+    )
+    assert "⚖️ <b>SPY — NEUTRAL</b>" in res_neutral["telegramSends"][0]["body"]["text"]
+    assert res_neutral["githubDispatches"] == []

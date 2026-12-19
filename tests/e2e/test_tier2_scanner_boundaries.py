@@ -242,21 +242,23 @@ def test_t2_f03_unknown_ticker_defaults_to_stock_0618_primary(sample_config, moc
 # ===========================================================================
 
 def test_t2_f04_exact_115_rvol_passes(sample_config, mock_yfinance_factory):
-    df = make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.151)
+    # v2.1.0: min_rvol raised from 1.15 to 1.35
+    df = make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.352)
     mock_yfinance_factory({"AMD": {"history_2m": df, "calendar": {}}})
 
     res = fibo_scanner.analyze_single_ticker("AMD", sample_config)
-    assert res["rvol"] >= 1.15
+    assert res["rvol"] >= 1.35
     assert res["rvol_passed"] is True
     assert res["status"] == "ACTIONABLE"
 
 
 def test_t2_f04_rvol_114_fails(sample_config, mock_yfinance_factory):
-    df = make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.135)
+    # v2.1.0: min_rvol raised from 1.15 to 1.35 (test 1.34 fail boundary)
+    df = make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.344)
     mock_yfinance_factory({"AMD": {"history_2m": df, "calendar": {}}})
 
     res = fibo_scanner.analyze_single_ticker("AMD", sample_config)
-    assert res["rvol"] <= 1.14
+    assert res["rvol"] <= 1.34
     assert res["rvol_passed"] is False
     assert res["status"] != "ACTIONABLE"
 
@@ -496,3 +498,22 @@ def test_t2_f07_lowercase_whitespace_ticker_normalized(mock_yfinance_factory):
     chk_spy = call_check_earnings(" spy ", reference_date=date(2026, 11, 18))
     assert chk_spy["ticker"] == "SPY"
     assert chk_spy["is_blackout"] is False
+
+
+def test_t2_v210_vwap_beyond_tp1_is_not_obstructed(sample_config, mock_yfinance_factory):
+    # v2.1.0: VWAP beyond TP1 (drift_px_override=104.00 < tp1=105.00 in DOWNTREND; 107.20 > tp1=106.50 in UPTREND)
+    df_down_clear = make_intraday_2m_df(
+        trend="DOWNTREND", active_level=106.18, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.40, drift_px_override=104.00
+    )
+    mock_yfinance_factory({"AMD": {"history_2m": df_down_clear, "calendar": {}}})
+    res_down = fibo_scanner.analyze_single_ticker("AMD", sample_config)
+    assert res_down["vwap_obstructed"] is False
+    assert res_down["status"] == "ACTIONABLE"
+
+    df_up_clear = make_intraday_2m_df(
+        trend="UPTREND", active_level=105.20, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.40, drift_px_override=107.20
+    )
+    mock_yfinance_factory({"AMD": {"history_2m": df_up_clear, "calendar": {}}})
+    res_up = fibo_scanner.analyze_single_ticker("AMD", sample_config)
+    assert res_up["vwap_obstructed"] is False
+    assert res_up["status"] == "ACTIONABLE"

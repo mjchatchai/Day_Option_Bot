@@ -156,15 +156,12 @@ def test_t1_f02_multi_day_history_uses_second_to_last_trading_day(sample_config,
 # ===========================================================================
 
 def test_t1_f03_etf_spy_qqq_primary_0500(sample_config, mock_yfinance_factory):
-    df_spy = make_intraday_2m_df(trend="DOWNTREND", active_level=105.00, rvol_target=1.30)
-    df_qqq = make_intraday_2m_df(trend="UPTREND", active_level=106.50, rvol_target=1.30)
-    mock_yfinance_factory({
-        "SPY": {"history_2m": df_spy},
-        "QQQ": {"history_2m": df_qqq},
-    })
-
-    for etf in ("SPY", "QQQ"):
-        res = fibo_scanner.analyze_single_ticker(etf, sample_config)
+    # v2.1.0: QQQ removed from config.json watchlist.etf_index; verify SPY in both DOWNTREND and UPTREND
+    df_spy_down = make_intraday_2m_df(trend="DOWNTREND", active_level=105.00, rvol_target=1.40)
+    df_spy_up = make_intraday_2m_df(trend="UPTREND", active_level=106.50, rvol_target=1.40)
+    for df_spy in (df_spy_down, df_spy_up):
+        mock_yfinance_factory({"SPY": {"history_2m": df_spy}})
+        res = fibo_scanner.analyze_single_ticker("SPY", sample_config)
         assert res["is_etf"] is True
         assert res["primary_fibo_level"] == "0.500"
         assert res["active_fibo_level"] == "0.500"
@@ -233,11 +230,12 @@ def test_t1_f03_watching_label_consistent_with_active_level(sample_config, mock_
 # ===========================================================================
 
 def test_t1_f04_rvol_pass_ge_115_with_reversal_becomes_actionable(sample_config, mock_yfinance_factory):
-    df = make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.30)
+    # v2.1.0: min_rvol raised from 1.15 to 1.35
+    df = make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.40)
     mock_yfinance_factory({"AMD": {"history_2m": df, "calendar": {}}})
 
     res = fibo_scanner.analyze_single_ticker("AMD", sample_config)
-    assert res["rvol"] == pytest.approx(1.30, abs=0.02)
+    assert res["rvol"] == pytest.approx(1.40, abs=0.02)
     assert res["rvol_passed"] is True
     assert res["status"] == "ACTIONABLE"
 
@@ -508,3 +506,52 @@ def test_t1_f07_past_earnings_label_accurate(mock_yfinance_factory):
     assert chk["days_until_earnings"] == -16
     assert "งบถัดไป" not in chk["status_label"]
     assert "อีก -16" not in chk["status_label"]
+
+
+# ===========================================================================
+# v2.1.0 Regression Coverage
+# ===========================================================================
+
+def test_t1_v210_neutral_returns_vwap_obstructed_false(sample_config, mock_yfinance_factory):
+    df = make_intraday_2m_df(trend="NEUTRAL")
+    mock_yfinance_factory({"AMD": {"history_2m": df, "calendar": {}}})
+
+    res = fibo_scanner.analyze_single_ticker("AMD", sample_config)
+    assert res["status"] == "NEUTRAL"
+    assert res["vwap_obstructed"] is False
+
+
+def test_t1_v210_vwap_obstruction_blocks_downtrend_and_uptrend_to_near_setup(sample_config, mock_yfinance_factory):
+    df_down = make_intraday_2m_df(
+        trend="DOWNTREND", active_level=106.18, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.40, vwap_obstructed=True
+    )
+    mock_yfinance_factory({"AMD": {"history_2m": df_down, "calendar": {}}})
+    res_down = fibo_scanner.analyze_single_ticker("AMD", sample_config)
+    assert res_down["vwap_obstructed"] is True
+    assert res_down["status"] == "NEAR_SETUP"
+    assert "🚧 มีเส้น VWAP" in res_down["status_thai"]
+
+    df_up = make_intraday_2m_df(
+        trend="UPTREND", active_level=105.20, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.40, vwap_obstructed=True
+    )
+    mock_yfinance_factory({"AMD": {"history_2m": df_up, "calendar": {}}})
+    res_up = fibo_scanner.analyze_single_ticker("AMD", sample_config)
+    assert res_up["vwap_obstructed"] is True
+    assert res_up["status"] == "NEAR_SETUP"
+    assert "🚧 มีเส้น VWAP" in res_up["status_thai"]
+
+    # Disabled filter allows ACTIONABLE on identical obstructed data
+    sample_config["strategy_rules"]["vwap_obstruction_filter"]["enabled"] = False
+    res_off = fibo_scanner.analyze_single_ticker("AMD", sample_config)
+    assert res_off["vwap_obstructed"] is False
+    assert res_off["status"] == "ACTIONABLE"
+
+
+def test_t1_v210_config_watchlist_dte_and_rvol(sample_config):
+    assert sample_config["version"] == "2.1.0"
+    assert sample_config["watchlist"]["etf_index"] == ["SPY"]
+    assert sample_config["watchlist"]["golden_stocks"] == ["AMD", "PLTR", "META", "NVDA", "AAPL"]
+    assert sample_config["strategy_rules"]["volume_filter"]["min_rvol"] == 1.35
+    assert sample_config["strategy_rules"]["vwap_obstruction_filter"]["enabled"] is True
+    assert sample_config["strategy_rules"]["option_contract_rules"]["min_dte"] == 3
+    assert sample_config["strategy_rules"]["option_contract_rules"]["max_dte"] == 10

@@ -186,7 +186,7 @@ def test_f11_build_scan_telegram_report_empty_picks_and_missing_quotes():
     report = telegram_notifier.build_scan_telegram_report(scan_out, paper)
     assert "&lt;ok&gt;" in report
     assert "&lt;2d&gt;" in report
-    assert "ไม่มีสัญญาณพร้อมเทรดในรอบนี้" in report
+    assert "ยังไม่มีสัญญาณพร้อมเทรด" in report  # v2.1.0: concise empty-picks message
     assert "SPY" in report and "GAP_SKIP" in report
     assert "NVDA" in report and "EARNINGS_BLACKOUT" in report
     assert "$-45.50" in report or "-$45.50" in report or "-45.50" in report
@@ -532,6 +532,49 @@ def test_f13_cloud_workflow_yaml_and_dst_schedule():
     assert _simulate_cloud_schedule(690, "2026-11-19")["action"] == "skip_duplicate"
     assert _simulate_cloud_schedule(690, "")["action"] == "late_once"
 
+    # v2.1.0: full checkout depth, scan_once discarding paper_trades.json before staging, and explicit push-failure exit
+    assert "fetch-depth: 0" in raw
+    assert "git checkout -- config/paper_trades.json || true" in raw
+    assert "git add config/latest_scan.json docs/ || true" in raw
+    assert raw.index("git checkout -- config/paper_trades.json || true") < raw.index(
+        "git add config/latest_scan.json docs/ || true"
+    )
+    assert 'if [ "$PUSHED" != "true" ]; then' in raw
+    assert "exit 1" in raw
+
+
+def test_f11_v210_vwap_obstructed_card_gating_and_dividers():
+    # WATCHING with vwap_obstructed=True MUST NOT emit 🚧 VWAP ขวาง
+    watching_obs = _sample_scan_item("AMD", "WATCHING", "BUY CALL")
+    watching_obs["vwap_obstructed"] = True
+    w_card = telegram_notifier.format_signal_card(watching_obs)
+    assert "🚧 VWAP ขวาง" not in w_card
+    assert "👀 รอ $152.30" in w_card
+    assert "หุ้นหลุด $150.80" in w_card
+
+    # NEAR_SETUP with vwap_obstructed=True MUST emit 🚧 VWAP ขวาง
+    near_obs = _sample_scan_item("NVDA", "NEAR_SETUP", "BUY PUT", delta=-0.55)
+    near_obs["vwap_obstructed"] = True
+    n_card = telegram_notifier.format_signal_card(near_obs)
+    assert "🚧 VWAP ขวาง" in n_card
+    assert "👀 รอ" not in n_card
+    assert "หุ้นทะลุ $150.80" in n_card
+
+    # Report renders ────────────── divider between picks and ━━━━━━━━━━━━━━ borders
+    report = telegram_notifier.build_scan_telegram_report(
+        {"timestamp": "2026-11-19 10:00:00 ET", "results": [watching_obs, near_obs]},
+        {"kpis": {"win_rate_pct": 50.0, "wins": 1, "losses": 1, "net_pnl_usd": 10.0}},
+    )
+    # watching_obs is WATCHING while near_obs is NEAR_SETUP -> only near_obs picked; test 2 NEAR_SETUP/ACTIONABLE picks
+    act_item = _sample_scan_item("AMD", "ACTIONABLE", "BUY CALL")
+    report2 = telegram_notifier.build_scan_telegram_report(
+        {"timestamp": "2026-11-19 10:00:00 ET", "results": [act_item, near_obs]},
+        {"kpis": {"win_rate_pct": 50.0, "wins": 1, "losses": 1, "net_pnl_usd": 10.0}},
+    )
+    assert "━━━━━━━━━━━━━━" in report2
+    assert "──────────────" in report2
+    assert "🏆 Paper:" in report2
+
 
 # ==============================================================================
 # F14: gas_webhook/Code.gs (Node vm.Script + mock-GAS execution)
@@ -742,11 +785,116 @@ function makeSandbox(opts) {
   });
   assert.ok(sScanFail.tgCalls[0].payload.text.includes("422"));
 
-  // /fibo against real latest_scan.json: NVDA BLACKOUT & AMD +delta
+  // /fibo against deterministic v2.1.0 scan payload: NVDA EARNINGS_BLACKOUT ("🚫 งบ") & AMD +delta
+  const mockBlackoutNvda = {
+    ticker: "NVDA",
+    status: "EARNINGS_BLACKOUT",
+    option_action: "BUY PUT",
+    vwap_obstructed: false,
+    trade_plan: { fibo_entry_level: "0.618", fibo_entry_price: 140.0, sl_underlying: 142.5 },
+    option_quote: {
+      expiration: "2026-11-27",
+      dte: 8,
+      strike: 140.0,
+      option_type: "PUT",
+      delta: -0.56,
+      realtime_theo_price: 3.10,
+      max_limit_buy: 3.20,
+      tp1_option_price: 3.80,
+      tp1_gain_pct: 22.6,
+      tp2_option_price: 4.50,
+      tp2_gain_pct: 45.2,
+      sl_option_price: 2.30,
+      sl_loss_pct: -25.8
+    }
+  };
+  const mockNearVwapAmd = {
+    ticker: "AMD",
+    status: "NEAR_SETUP",
+    option_action: "BUY CALL",
+    vwap_obstructed: true,
+    trade_plan: { fibo_entry_level: "0.618", fibo_entry_price: 152.3, sl_underlying: 150.8 },
+    option_quote: {
+      expiration: "2026-11-27",
+      dte: 8,
+      strike: 152.5,
+      option_type: "CALL",
+      delta: 0.63,
+      realtime_theo_price: 2.45,
+      max_limit_buy: 2.52,
+      tp1_option_price: 3.15,
+      tp1_gain_pct: 28.5,
+      tp2_option_price: 4.10,
+      tp2_gain_pct: 67.3,
+      sl_option_price: 1.65,
+      sl_loss_pct: -32.7
+    }
+  };
+  const mockWatchingObsMeta = {
+    ticker: "META",
+    status: "WATCHING",
+    option_action: "BUY CALL",
+    vwap_obstructed: true,
+    trade_plan: { fibo_entry_level: "0.618", fibo_entry_price: 550.0, sl_underlying: 545.0 },
+    option_quote: {
+      expiration: "2026-11-27",
+      dte: 8,
+      strike: 550.0,
+      option_type: "CALL",
+      delta: 0.58,
+      realtime_theo_price: 6.20,
+      max_limit_buy: 6.35,
+      tp1_option_price: 7.50,
+      tp1_gain_pct: 21.0,
+      tp2_option_price: 8.80,
+      tp2_gain_pct: 41.9,
+      sl_option_price: 4.90,
+      sl_loss_pct: -21.0
+    }
+  };
+  const mockEmptyQuotePltr = {
+    ticker: "PLTR",
+    status: "ACTIONABLE",
+    option_action: "BUY CALL",
+    trade_plan: { fibo_entry_level: "0.618", fibo_entry_price: 60.0, sl_underlying: 58.0 },
+    option_quote: {}
+  };
+  const mockNeutralSpy = {
+    ticker: "SPY",
+    status: "NEUTRAL",
+    spot_price: 590.0,
+    ema200: 590.0,
+    option_quote: {}
+  };
+  const mockGapAapl = {
+    ticker: "AAPL",
+    status: "GAP_SKIP",
+    option_action: "BUY PUT",
+    trade_plan: { fibo_entry_level: "0.618", fibo_entry_price: 225.0, sl_underlying: 227.5 },
+    option_quote: {
+      expiration: "2026-11-27",
+      dte: 8,
+      strike: 225.0,
+      option_type: "PUT",
+      delta: -0.55,
+      realtime_theo_price: 2.10,
+      max_limit_buy: 2.18,
+      tp1_option_price: 2.70,
+      tp1_gain_pct: 28.6,
+      tp2_option_price: 3.30,
+      tp2_gain_pct: 57.1,
+      sl_option_price: 1.50,
+      sl_loss_pct: -28.6
+    }
+  };
+  const mockScan = {
+    timestamp: "2026-11-19 09:35:00 ET",
+    results: [mockBlackoutNvda, mockNearVwapAmd, mockWatchingObsMeta, mockEmptyQuotePltr, mockNeutralSpy, mockGapAapl]
+  };
   const sCmd = makeSandbox({
     props: { GH_TOKEN: "tok" },
     ghContents: (url) => {
-      if (url.includes("latest_scan.json")) return realScan;
+      if (url.includes("latest_scan.json")) return mockScan;
       if (url.includes("backtest_90d.json")) return { overall_golden: { win_rate_pct: 55.0, wins: 5, losses: 5, net_pnl: -120.5, profit_factor: 0.9 } };
       if (url.includes("paper_trades.json")) return {
         open_positions: [{ ticker: "SPY" }],
@@ -759,12 +907,15 @@ function makeSandbox(opts) {
     },
   });
 
-  // /fibo NVDA -> BLACKOUT tag
+  // /fibo NVDA -> v2.1.0 EARNINGS_BLACKOUT tag "🚫 งบ" + direction-aware "หุ้นทะลุ" + "8D"
   sCmd.ctx.doPost({
     parameter: { market: "DAY_OPTION" },
     postData: { contents: JSON.stringify({ update_id: 2, message: { text: "/fibo NVDA", chat: { id: "8964251574" } } }) },
   });
-  assert.ok(sCmd.tgCalls[0].payload.text.includes("BLACKOUT"));
+  const nvdaMsg = sCmd.tgCalls[0].payload.text;
+  assert.ok(nvdaMsg.includes("🚫 งบ"));  // v2.1.0: deterministic EARNINGS_BLACKOUT mock
+  assert.ok(nvdaMsg.includes("(8D | Δ -0.56)"));
+  assert.ok(nvdaMsg.includes("หุ้นทะลุ $142.50"));
 
   // /winrate -> -$75.50 (never $-75.50), Fibo 0.618 & 0.500, per-ticker
   sCmd.ctx.doPost({
@@ -784,6 +935,62 @@ function makeSandbox(opts) {
   const btMsg = sCmd.tgCalls[2].payload.text;
   assert.ok(btMsg.includes("-$120.50"));
   assert.ok(!btMsg.includes("+$-"));
+
+  // /fibo AMD (NEAR_SETUP + vwap_obstructed), META (WATCHING + vwap_obstructed), AAPL (GAP_SKIP), SPY (NEUTRAL), PLTR ({} quote)
+  sCmd.ctx.doPost({
+    parameter: { market: "DAY_OPTION" },
+    postData: { contents: JSON.stringify({ update_id: 5, message: { text: "/fibo AMD", chat: { id: "8964251574" } } }) },
+  });
+  const amdFibo = sCmd.tgCalls[3].payload.text;
+  assert.ok(amdFibo.includes("🚧 VWAP ขวาง") && amdFibo.includes("หุ้นหลุด $150.80"));
+
+  sCmd.ctx.doPost({
+    parameter: { market: "DAY_OPTION" },
+    postData: { contents: JSON.stringify({ update_id: 6, message: { text: "/fibo META", chat: { id: "8964251574" } } }) },
+  });
+  const metaFibo = sCmd.tgCalls[4].payload.text;
+  assert.ok(!metaFibo.includes("🚧 VWAP ขวาง") && metaFibo.includes("👀 รอ $550.00"));
+
+  sCmd.ctx.doPost({
+    parameter: { market: "DAY_OPTION" },
+    postData: { contents: JSON.stringify({ update_id: 7, message: { text: "/fibo AAPL", chat: { id: "8964251574" } } }) },
+  });
+  assert.ok(sCmd.tgCalls[5].payload.text.includes("⏭️ Gap"));
+
+  sCmd.ctx.doPost({
+    parameter: { market: "DAY_OPTION" },
+    postData: { contents: JSON.stringify({ update_id: 8, message: { text: "/fibo SPY", chat: { id: "8964251574" } } }) },
+  });
+  assert.ok(sCmd.tgCalls[6].payload.text.includes("⚖️ <b>SPY — NEUTRAL</b>"));
+  assert.strictEqual(sCmd.ghCalls.length, 0);
+
+  sCmd.ctx.doPost({
+    parameter: { market: "DAY_OPTION" },
+    postData: { contents: JSON.stringify({ update_id: 9, message: { text: "/fibo PLTR", chat: { id: "8964251574" } } }) },
+  });
+  assert.strictEqual(sCmd.ghCalls.length, 1);
+  assert.strictEqual(sCmd.ghCalls[0].payload.inputs.mode, "scan_once");
+
+  // /scan quick snapshot: v2.1.0 5-line cards, ────────────── divider, ━━━━━━━━━━━━━━ borders, skips {} quote
+  const scanMulti = {
+    timestamp: "2026-11-19 09:35:00 ET",
+    results: [mockEmptyQuotePltr, mockNearVwapAmd, Object.assign({}, mockBlackoutNvda, { status: "ACTIONABLE" })]
+  };
+  const sScanSnap = makeSandbox({
+    props: { GH_TOKEN: "tok" },
+    ghContents: (url) => (url.includes("latest_scan.json") ? scanMulti : {}),
+  });
+  sScanSnap.ctx.doPost({
+    parameter: { market: "DAY_OPTION" },
+    postData: { contents: JSON.stringify({ update_id: 10, message: { text: "/scan", chat: { id: "8964251574" } } }) },
+  });
+  const snapText = sScanSnap.tgCalls[0].payload.text;
+  assert.ok(snapText.includes("⚡ <b>DAY OPTION</b> (2026-11-19 09:35:00 ET)"));
+  assert.ok(snapText.includes("━━━━━━━━━━━━━━"));
+  assert.ok(snapText.includes("──────────────"));
+  assert.ok(snapText.includes("🚧 VWAP ขวาง") && snapText.includes("🔥 เข้าทันที"));
+  assert.ok(!snapText.includes("PLTR"));  // {} option_quote safely skipped
+  assert.ok(Array.isArray(realScan.results));
 
   // Non-DAY_OPTION regression: ?market=OPTIONS /scan still triggers workflow via triggerGitHubWorkflow
   const sOpt = makeSandbox({ props: { GH_TOKEN: "tok" }, ghCode: 204 });

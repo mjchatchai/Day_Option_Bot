@@ -35,6 +35,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -110,19 +112,26 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" = "scan_once" ]; then
+            git checkout -- config/paper_trades.json || true
             git add config/latest_scan.json docs/ || true
           else
             git add config/ docs/ || true
           fi
           if ! git diff --staged --quiet; then
             git commit -m "Auto-update Day Option Scan, Paper Trades & Dashboard"
+            PUSHED=false
             for i in 1 2 3 4 5; do
               echo "Push attempt $i..."
               git fetch origin main
               if git rebase -X theirs origin/main && git push origin main; then
+                PUSHED=true
                 break
               fi
               git rebase --abort 2>/dev/null || true
               sleep 5
             done
+            if [ "$PUSHED" != "true" ]; then
+              echo "Failed to push after 5 attempts."
+              exit 1
+            fi
           fi

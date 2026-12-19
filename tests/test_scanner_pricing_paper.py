@@ -361,11 +361,11 @@ def test_smart_fibo_routing_and_watching_label(monkeypatch):
     )
     monkeypatch.setattr(fibo_scanner, "fetch_intraday_2m", lambda tk, **kw: df_etf_low_rvol)
 
-    # (a) & (c) ETF QQQ stays on primary 0.500 when RVOL < 1.5
-    res_qqq_low = fibo_scanner.analyze_single_ticker("QQQ", cfg)
-    assert res_qqq_low["primary_fibo_level"] == "0.500"
-    assert res_qqq_low["active_fibo_level"] == "0.500"
-    assert res_qqq_low["status"] != "ACTIONABLE"
+    # (a) & (c) ETF SPY stays on primary 0.500 when RVOL < 1.5  # v2.1.0: QQQ removed from config.json watchlist.etf_index
+    res_spy_low = fibo_scanner.analyze_single_ticker("SPY", cfg)
+    assert res_spy_low["primary_fibo_level"] == "0.500"
+    assert res_spy_low["active_fibo_level"] == "0.500"
+    assert res_spy_low["status"] != "ACTIONABLE"
 
     # (b) Stock NVDA defaults to 0.618 even with RVOL < 1.5
     res_nvda = fibo_scanner.analyze_single_ticker("NVDA", cfg)
@@ -373,7 +373,7 @@ def test_smart_fibo_routing_and_watching_label(monkeypatch):
     assert res_nvda["active_fibo_level"] == "0.618"
     assert res_nvda["status"] == "ACTIONABLE"
 
-    # (d) ETF QQQ switches to 0.618 when RVOL >= 1.5 and allow_secondary_with_high_rvol=True
+    # (d) ETF SPY switches to 0.618 when RVOL >= 1.5 and allow_secondary_with_high_rvol=True
     df_etf_high_rvol = make_2m_bars(
         prev_base=110.0,
         curr_base=106.0,
@@ -394,15 +394,15 @@ def test_smart_fibo_routing_and_watching_label(monkeypatch):
         last_vol=1800.0,  # RVOL >= 1.5
     )
     monkeypatch.setattr(fibo_scanner, "fetch_intraday_2m", lambda tk, **kw: df_etf_high_rvol)
-    res_qqq_high = fibo_scanner.analyze_single_ticker("QQQ", cfg)
-    assert res_qqq_high["active_fibo_level"] == "0.618"
-    assert res_qqq_high["status"] == "ACTIONABLE"
+    res_spy_high = fibo_scanner.analyze_single_ticker("SPY", cfg)  # v2.1.0: use SPY
+    assert res_spy_high["active_fibo_level"] == "0.618"
+    assert res_spy_high["status"] == "ACTIONABLE"
 
     # (e) allow_secondary_with_high_rvol=False blocks switching even at RVOL=2.0
     cfg_no_sec = copy.deepcopy(cfg)
     cfg_no_sec["strategy_rules"]["smart_fibo_routing"]["allow_secondary_with_high_rvol"] = False
-    res_qqq_blocked = fibo_scanner.analyze_single_ticker("QQQ", cfg_no_sec)
-    assert res_qqq_blocked["active_fibo_level"] == "0.500"
+    res_spy_blocked = fibo_scanner.analyze_single_ticker("SPY", cfg_no_sec)  # v2.1.0: use SPY
+    assert res_spy_blocked["active_fibo_level"] == "0.500"
 
     # (f) WATCHING status_thai matches active_fibo_level and active_fibo_price
     df_watch = make_2m_bars(
@@ -426,7 +426,7 @@ def test_smart_fibo_routing_and_watching_label(monkeypatch):
         last_vol=1800.0,
     )
     monkeypatch.setattr(fibo_scanner, "fetch_intraday_2m", lambda tk, **kw: df_watch)
-    res_watch = fibo_scanner.analyze_single_ticker("QQQ", cfg)
+    res_watch = fibo_scanner.analyze_single_ticker("SPY", cfg)  # v2.1.0: use SPY
     assert res_watch["status"] == "WATCHING"
     assert res_watch["active_fibo_level"] == "0.618"
     assert f"Fibo {res_watch['active_fibo_level']}" in res_watch["status_thai"]
@@ -459,7 +459,7 @@ def test_rvol_filter_config_and_nan_safety(monkeypatch):
         curr_last_close=105.65,
         base_vol=1000.0,
         prev_vol=500.0,
-        last_vol=600.0,  # RVOL < 1.15
+        last_vol=600.0,  # v2.1.0: RVOL < 1.35
     )
     monkeypatch.setattr(fibo_scanner, "fetch_intraday_2m", lambda tk, **kw: df_low_vol)
     res_fail = fibo_scanner.analyze_single_ticker("NVDA", cfg)
@@ -1206,3 +1206,127 @@ def test_detect_reversal_candle_gap_across_level_regression():
     res_ctrl = fibo_scanner.detect_reversal_candle(df_real_touch_down, "DOWNTREND", 100.0, 10.0)
     assert res_ctrl["touched"] is True
     assert res_ctrl["confirmed"] is True
+
+
+# ---------------------------------------------------------------------------
+# v2.1.0 Regression Tests: Config/Reset, NEUTRAL vwap_obstructed, VWAP Filter
+# ---------------------------------------------------------------------------
+def test_v210_config_watchlist_dte_rvol_and_paper_reset():
+    cfg = load_base_config()
+    assert cfg["version"] == "2.1.0"
+    assert cfg["watchlist"]["etf_index"] == ["SPY"]
+    assert cfg["watchlist"]["golden_stocks"] == ["AMD", "PLTR", "META", "NVDA", "AAPL"]
+    rules = cfg["strategy_rules"]
+    assert rules["volume_filter"]["min_rvol"] == 1.35
+    assert rules["vwap_obstruction_filter"]["enabled"] is True
+    assert rules["option_contract_rules"]["min_dte"] == 3
+    assert rules["option_contract_rules"]["max_dte"] == 10
+
+    paper_path = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "config", "paper_trades.json")
+    )
+    with open(paper_path, "r", encoding="utf-8") as f:
+        paper_state = json.load(f)
+    assert paper_state["starting_balance_usd"] == 5000.0
+    assert paper_state["open_positions"] == []
+    assert paper_state["closed_positions"] == []
+
+
+def test_v210_neutral_vwap_obstructed_false_and_vwap_obstruction_filter(monkeypatch):
+    cfg = load_base_config()
+    _patch_clock(monkeypatch, datetime(2026, 11, 18, 10, 15, tzinfo=time_utils.NY_TZ))
+    _patch_safe_earnings_and_option(monkeypatch)
+
+    # 1. NEUTRAL branch (spot == ema200) must return vwap_obstructed=False without UnboundLocalError
+    df_flat = make_2m_bars(
+        prev_base=100.0,
+        curr_base=100.0,
+        prev_wick_low=99.0,
+        prev_body_low=99.5,
+        prev_body_high=100.5,
+        prev_wick_high=101.0,
+        curr_last_open=100.0,
+        curr_last_high=100.2,
+        curr_last_low=99.8,
+        curr_last_close=100.0,
+    )
+    orig_compute = fibo_scanner.compute_intraday_indicators
+
+    def _compute_equal_ema(d, **kw):
+        out = orig_compute(d, **kw)
+        out.iloc[-1, out.columns.get_loc("EMA200")] = float(out.iloc[-1]["Close"])
+        return out
+
+    monkeypatch.setattr(fibo_scanner, "fetch_intraday_2m", lambda tk, **kw: df_flat)
+    monkeypatch.setattr(fibo_scanner, "compute_intraday_indicators", _compute_equal_ema)
+    res_neutral = fibo_scanner.analyze_single_ticker("NVDA", cfg)
+    assert res_neutral["status"] == "NEUTRAL"
+    assert res_neutral["vwap_obstructed"] is False
+
+    monkeypatch.setattr(fibo_scanner, "compute_intraday_indicators", orig_compute)
+
+    # 2. DOWNTREND VWAP obstruction: tp1 (105.00) < vwap (~105.44) < spot (105.80) -> NEAR_SETUP
+    df_down_obs = make_2m_bars(
+        prev_base=110.0,
+        curr_base=105.40,
+        prev_wick_low=100.0,
+        prev_body_low=101.0,
+        prev_body_high=110.0,
+        prev_wick_high=112.0,
+        curr_prev_open=105.80,
+        curr_prev_high=106.25,
+        curr_prev_low=105.70,
+        curr_prev_close=106.15,
+        curr_last_open=106.20,
+        curr_last_high=106.30,
+        curr_last_low=105.75,
+        curr_last_close=105.80,
+        base_vol=1000.0,
+        prev_vol=1000.0,
+        last_vol=1500.0,
+    )
+    monkeypatch.setattr(fibo_scanner, "fetch_intraday_2m", lambda tk, **kw: df_down_obs)
+    res_down_obs = fibo_scanner.analyze_single_ticker("NVDA", cfg)
+    assert res_down_obs["trend_direction"] == "DOWNTREND"
+    assert res_down_obs["vwap_obstructed"] is True
+    assert res_down_obs["status"] == "NEAR_SETUP"
+    assert "🚧 มีเส้น VWAP" in res_down_obs["status_thai"]
+
+    # Disabled filter allows ACTIONABLE on identical obstructed bars
+    cfg_off = copy.deepcopy(cfg)
+    cfg_off["strategy_rules"]["vwap_obstruction_filter"]["enabled"] = False
+    res_down_off = fibo_scanner.analyze_single_ticker("NVDA", cfg_off)
+    assert res_down_off["vwap_obstructed"] is False
+    assert res_down_off["status"] == "ACTIONABLE"
+
+    # 3. UPTREND VWAP obstruction: spot (105.55) < vwap (~105.85) < tp1 (106.50) -> NEAR_SETUP
+    df_up_obs = make_2m_bars(
+        prev_base=101.0,
+        curr_base=105.90,
+        prev_wick_low=100.0,
+        prev_body_low=101.0,
+        prev_body_high=110.0,
+        prev_wick_high=112.0,
+        gap_open_first=101.5,
+        curr_prev_open=105.40,
+        curr_prev_high=105.50,
+        curr_prev_low=105.10,
+        curr_prev_close=105.22,
+        curr_last_open=105.15,
+        curr_last_high=105.60,
+        curr_last_low=105.05,
+        curr_last_close=105.55,
+        base_vol=1000.0,
+        prev_vol=1000.0,
+        last_vol=1500.0,
+    )
+    monkeypatch.setattr(fibo_scanner, "fetch_intraday_2m", lambda tk, **kw: df_up_obs)
+    res_up_obs = fibo_scanner.analyze_single_ticker("NVDA", cfg)
+    assert res_up_obs["trend_direction"] == "UPTREND"
+    assert res_up_obs["vwap_obstructed"] is True
+    assert res_up_obs["status"] == "NEAR_SETUP"
+    assert "🚧 มีเส้น VWAP" in res_up_obs["status_thai"]
+
+    res_up_off = fibo_scanner.analyze_single_ticker("NVDA", cfg_off)
+    assert res_up_off["vwap_obstructed"] is False
+    assert res_up_off["status"] == "ACTIONABLE"

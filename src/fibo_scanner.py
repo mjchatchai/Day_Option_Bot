@@ -424,7 +424,7 @@ def analyze_single_ticker(ticker: str, config: Dict) -> Dict:
             "spot_price": spot,
             "ema200": ema200,
             "vwap": vwap,
-        "vwap_obstructed": vwap_obstructed,
+            "vwap_obstructed": False,
             "rvol": curr_rvol,
             "rvol_passed": False,
             "trend_direction": "NEUTRAL",

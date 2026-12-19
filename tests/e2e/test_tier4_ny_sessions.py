@@ -103,7 +103,7 @@ def test_t4_01_bullish_stock_tp1_lock_to_tp2_runner_session(
     assert closed["gross_pnl_usd"] - closed["net_pnl_usd"] == pytest.approx(5.0 * closed["contracts"], abs=0.01)
 
     texts = [c["json"]["text"] for c in tg["calls"] if c["method"] == "POST"]
-    assert len([t for t in texts if t.startswith("🎫 <b>AMD")]) == 1
+    assert len([t for t in texts if t.startswith("📈 <b>AMD")]) == 1  # v2.1.0: BUY CALL card starts with 📈
     assert any("[PAPER TRADE CLOSED]" in t and "✅ WIN" in t for t in texts)
     html_text = open(dashboard_builder.DASHBOARD_PATH, encoding="utf-8").read()
     assert "100.0%" in html_text
@@ -124,8 +124,9 @@ def test_t4_02_bearish_etf_tp1_trailing_profit_lock_session(
     def _spy_hist(period="5d", interval="2m"):
         idx = cycle["n"]
         if idx == 0:
-            # 09:45 NY: Downtrend bounce to 0.500 (105.00) with shooting star + RVOL 1.25
-            return make_intraday_2m_df(trend="DOWNTREND", active_level=105.00, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.25)
+            # 09:45 NY: Downtrend bounce to 0.500 (105.00) with shooting star + RVOL 1.40
+            # v2.1.0: min_rvol raised from 1.15 to 1.35 (keep < 1.50 so SPY stays on primary 0.500)
+            return make_intraday_2m_df(trend="DOWNTREND", active_level=105.00, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.40)
         if idx == 1:
             # 10:15 NY: drops to TP1 (0.382 = 103.82)
             return make_intraday_2m_df(trend="DOWNTREND", active_level=105.00, candle_mode="NO_TOUCH", spot_override=103.80)
@@ -185,21 +186,20 @@ def test_t4_03_multi_ticker_mixed_filters_sl_and_1130_flush(
         # Stays mid-trade between entry (106.18) and TP1 (105.00), SL (107.86) until 11:30 flush
         return make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, candle_mode="NO_TOUCH", spot_override=105.60)
 
-    def _amzn_hist(period="5d", interval="2m"):
+    def _pltr_hist(period="5d", interval="2m"):
+        # v2.1.0: AMZN removed from config.json watchlist; use PLTR with rvol_target=1.40 (>= 1.35)
         if cycle["n"] == 0:
-            return make_intraday_2m_df(trend="UPTREND", active_level=105.20, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.30)
+            return make_intraday_2m_df(trend="UPTREND", active_level=105.20, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.40)
         # Drops past SL (103.35)
         return make_intraday_2m_df(trend="UPTREND", active_level=105.20, candle_mode="NO_TOUCH", spot_override=103.00)
 
     mock_yfinance_factory({
         "SPY": {"history_2m": _spy_hist, "options": ()},
-        "QQQ": {"history_2m": make_intraday_2m_df(trend="DOWNTREND", active_level=105.00, candle_mode="NO_TOUCH", spot_override=102.00)},
         "AMD": {"history_2m": make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, candle_mode="NO_TOUCH", spot_override=102.00), "calendar": {}},
-        "PLTR": {"history_2m": make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, candle_mode="NO_TOUCH", spot_override=102.00), "calendar": {}},
+        "PLTR": {"history_2m": _pltr_hist, "calendar": {}, "options": ()},
         "META": {"history_2m": make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, candle_mode="NO_TOUCH", morning_gap_pct=3.2, spot_override=101.00), "calendar": {}},
         "NVDA": {"history_2m": make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, candle_mode="CONFIRMED_REVERSAL", rvol_target=1.40), "calendar": {"Earnings Date": [datetime(2026, 11, 18)]}},
         "AAPL": {"history_2m": make_intraday_2m_df(trend="DOWNTREND", active_level=106.18, candle_mode="CONFIRMED_REVERSAL", rvol_target=0.85), "calendar": {}},
-        "AMZN": {"history_2m": _amzn_hist, "calendar": {}, "options": ()},
     })
 
     orig_scan = bot_main.run_full_day_option_scan
@@ -219,13 +219,13 @@ def test_t4_03_multi_ticker_mixed_filters_sl_and_1130_flush(
     state = paper_trader.load_paper_state(paper_trader.PAPER_STATE_PATH)
     assert state["open_positions"] == []
     by_tk = {c["ticker"]: c for c in state["closed_positions"]}
-    assert "NVDA" not in by_tk and "META" not in by_tk and "AAPL" not in by_tk
-    assert by_tk["AMZN"]["exit_reason"] == "SL_LOSS"
+    assert "NVDA" not in by_tk and "META" not in by_tk and "AAPL" not in by_tk and "AMD" not in by_tk
+    assert by_tk["PLTR"]["exit_reason"] == "SL_LOSS"
     assert by_tk["SPY"]["exit_reason"] == "2H_WINDOW_CLOSE"
     assert by_tk["SPY"]["fibo_level"] == "0.618"
 
     texts = [c["json"]["text"] for c in tg["calls"] if c["method"] == "POST"]
-    assert any("[ปิดจบ 2 ชม. แรก]" in t for t in texts)
+    assert any("[ปิดจบ 2 ชม.]" in t for t in texts)  # v2.1.0: shortened 2h flush tag
     assert os.path.exists(dashboard_builder.DASHBOARD_PATH)
 
 
@@ -246,8 +246,8 @@ def test_t4_04_dst_transition_utc_midnight_skew_and_overnight_flush(
         prev_date="2026-11-06", curr_date="2026-11-09", trend="DOWNTREND",
         active_level=106.18, candle_mode="NO_TOUCH", spot_override=101.00,
     )
-    exp = "2026-11-10"
-    chain = make_option_chain_df(spot=101.00, option_type="PUT", strikes=[100.0, 101.0, 102.0], dte_days=1)
+    exp = "2026-11-12"  # v2.1.0: min_dte raised from 1 to 3 (2026-11-12 is 3 DTE from NY 2026-11-09)
+    chain = make_option_chain_df(spot=101.00, option_type="PUT", strikes=[100.0, 101.0, 102.0], dte_days=3)
     mock_yfinance_factory({
         "AMD": {
             "history_2m": d2_df,
@@ -258,7 +258,7 @@ def test_t4_04_dst_transition_utc_midnight_skew_and_overnight_flush(
     })
     scan_d2 = fibo_scanner.run_full_day_option_scan(sample_config)
     assert scan_d2["results"][0]["earnings"]["days_until_earnings"] == 3
-    assert scan_d2["results"][0]["option_quote"]["dte"] == 1
+    assert scan_d2["results"][0]["option_quote"]["dte"] == 3  # v2.1.0: min_dte=3
 
     paper_d2 = call_update_paper(scan_d2, sample_config, enforce_window=True)
     assert len(paper_d2["newly_closed"]) == 1
