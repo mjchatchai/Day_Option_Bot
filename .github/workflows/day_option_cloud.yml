@@ -109,11 +109,20 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add config/ docs/ || true
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" = "scan_once" ]; then
+            git add config/latest_scan.json docs/ || true
+          else
+            git add config/ docs/ || true
+          fi
           if ! git diff --staged --quiet; then
             git commit -m "Auto-update Day Option Scan, Paper Trades & Dashboard"
             for i in 1 2 3 4 5; do
               echo "Push attempt $i..."
-              git pull --rebase origin main && git push && break || sleep 5
+              git fetch origin main
+              if git rebase -X theirs origin/main && git push origin main; then
+                break
+              fi
+              git rebase --abort 2>/dev/null || true
+              sleep 5
             done
           fi
