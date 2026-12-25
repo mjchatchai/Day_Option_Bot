@@ -164,14 +164,14 @@
         </div>
       </div>
       <div style="text-align:right;font-size:13px;color:var(--muted);">
-        อัปเดตล่าสุด: <b>2026-12-24 11:30:03 ET</b>
+        อัปเดตล่าสุด: <b>2026-12-25 11:30:03 ET</b>
       </div>
     </div>
 
     <div class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-label">สัญญาณพร้อมเข้าเทรด (ACTIONABLE / NEAR)</div>
-        <div class="kpi-val" style="color:var(--gold);">0 / 0</div>
+        <div class="kpi-val" style="color:var(--gold);">0 / 1</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">อัตราชนะรวม (Paper Trade Win Rate)</div>
@@ -192,17 +192,59 @@
         <div class="card">
           <div class="card-header">
             <div>
+              <span class="ticker-title">AMD</span>
+              <span class="badge badge-put">BUY PUT</span>
+              <span class="badge badge-near">NEAR_SETUP</span>
+            </div>
+            <div class="price-box">
+              <div class="spot-price">$481.12</div>
+              <div class="sub-meta">EMA200: $483.87 | RVOL: 3.45x</div>
+            </div>
+          </div>
+
+          <div class="status-banner">👀 ราคาเข้าใกล้/กำลังทดสอบ Fibo 0.618 (ห่าง 0.07%) รอแท่งกลับตัว+Volume</div>
+
+          <div class="section-title">📐 กรอบ Fibonacci วันก่อนหน้า (2026-12-23)</div>
+          <div class="anchor-info">จุด 1: <b>Wick Low ($467.40)</b> &rarr; จุด 2: <b>Body High ($489.05)</b></div>
+          <div class="fibo-grid">
+            <div class="fibo-cell"><span>0.236</span><strong>$472.51</strong></div>
+            <div class="fibo-cell"><span>0.382</span><strong>$475.67</strong></div>
+            <div class="fibo-cell "><span>0.500</span><strong>$478.23</strong></div>
+            <div class="fibo-cell fibo-active"><span>0.618 (Golden)</span><strong>$480.78</strong></div>
+            <div class="fibo-cell"><span>0.786</span><strong>$484.42</strong></div>
+          </div>
+
+          <div class="section-title">🎫 สัญญา Option แนะนำ (Real-Time Black-Scholes ไร้ดีเลย์ 15 นาที)</div>
+          <div class="option-box">
+            <div><b>Contract:</b> <code>AMD 2026-12-28 $485.00 PUT</code> (3 DTE | &Delta; -0.60)</div>
+            <div><b>ราคาประเมินสด (Real-Time):</b> <span class="highlight-gold">~$7.52</span> (Bid $7.35 / Ask $7.69)</div>
+            <div><b>ตั้ง Limit Buy ไม่เกิน:</b> <span class="highlight-cyan">$7.71</span> (1 สัญญา)</div>
+            <div><b>รูปแบบแท่งเทียน:</b> Testing Fibo Resistance (กำลังทดสอบแนวต้าน รอแท่งแดงยืนยัน)</div>
+          </div>
+
+          <div class="section-title">🎯 แผนทำกำไร &amp; ตัดขาดทุน (TP / SL อ้างอิงหุ้นแม่ Real-Time)</div>
+          <div class="tpsl-list">
+            <div class="tp1-row">✅ <b>TP 1 (Fibo 0.500 (ล็อกกำไร/ขยับ SL บังทุน)):</b> หุ้นแตะ <b>$478.23</b> &rarr; Option <b>~$9.37 (+24.7%)</b> [ขยับ SL บังทุนที่ $479.82]</div>
+            <div class="tp2-row">🚀 <b>TP 2 (Fibo 0.382 (เป้าถือรันกำไรคำใหญ่)):</b> หุ้นแตะ <b>$475.67</b> &rarr; Option <b>~$11.20 (+49.0%)</b></div>
+            <div class="sl-row">🛑 <b>SL (Fibo 0.786 (จุดคัทลอสเมื่อหลุดโซน 0.618)):</b> คัทถ้าหุ้นทะลุ <b>$484.42</b> &rarr; Option <b>~$5.69 (-24.3%)</b></div>
+          </div>
+          <div class="earn-footer">📅 สถานะงบการเงิน: SAFE (งบถัดไป: 2027-02-02 / อีก 39 วัน)</div>
+        </div>
+        
+        <div class="card">
+          <div class="card-header">
+            <div>
               <span class="ticker-title">SPY</span>
               <span class="badge badge-call">BUY CALL</span>
               <span class="badge badge-watch">WATCHING</span>
             </div>
             <div class="price-box">
-              <div class="spot-price">$740.25</div>
-              <div class="sub-meta">EMA200: $735.07 | RVOL: 0.79x</div>
+              <div class="spot-price">$739.30</div>
+              <div class="sub-meta">EMA200: $736.57 | RVOL: 2.66x</div>
             </div>
           </div>
 
-          <div class="status-banner">⏳ รอราคาย่อ/เด้งมาหา Fibo 0.500 ($731.48 | ห่าง 1.18%)</div>
+          <div class="status-banner">⏳ รอราคาย่อ/เด้งมาหา Fibo 0.500 ($731.48 | ห่าง 1.06%)</div>
 
           <div class="section-title">📐 กรอบ Fibonacci วันก่อนหน้า (2026-12-23)</div>
           <div class="anchor-info">จุด 1: <b>Wick High ($734.82)</b> &rarr; จุด 2: <b>Body Low ($728.14)</b></div>
@@ -216,61 +258,19 @@
 
           <div class="section-title">🎫 สัญญา Option แนะนำ (Real-Time Black-Scholes ไร้ดีเลย์ 15 นาที)</div>
           <div class="option-box">
-            <div><b>Contract:</b> <code>SPY 2026-12-28 $735.00 CALL</code> (4 DTE | &Delta; +0.59)</div>
-            <div><b>ราคาประเมินสด (Real-Time):</b> <span class="highlight-gold">~$14.34</span> (Bid $14.28 / Ask $14.39)</div>
-            <div><b>ตั้ง Limit Buy ไม่เกิน:</b> <span class="highlight-cyan">$14.41</span> (1 สัญญา)</div>
+            <div><b>Contract:</b> <code>SPY 2026-12-28 $735.00 CALL</code> (3 DTE | &Delta; +0.58)</div>
+            <div><b>ราคาประเมินสด (Real-Time):</b> <span class="highlight-gold">~$12.24</span> (Bid $12.16 / Ask $12.33)</div>
+            <div><b>ตั้ง Limit Buy ไม่เกิน:</b> <span class="highlight-cyan">$12.35</span> (1 สัญญา)</div>
             <div><b>รูปแบบแท่งเทียน:</b> Waiting for Pullback to Fibo (รอราคาย่อตัวแตะเส้น)</div>
           </div>
 
           <div class="section-title">🎯 แผนทำกำไร &amp; ตัดขาดทุน (TP / SL อ้างอิงหุ้นแม่ Real-Time)</div>
           <div class="tpsl-list">
-            <div class="tp1-row">✅ <b>TP 1 (Fibo 0.382 (ล็อกกำไร/ขยับ SL บังทุน)):</b> หุ้นแตะ <b>$732.27</b> &rarr; Option <b>~$10.10 (-29.5%)</b> [ขยับ SL บังทุนที่ $740.25]</div>
-            <div class="tp2-row">🚀 <b>TP 2 (Fibo 0.236 (เป้าถือรันกำไรคำใหญ่)):</b> หุ้นแตะ <b>$733.24</b> &rarr; Option <b>~$10.57 (-26.3%)</b></div>
-            <div class="sl-row">🛑 <b>SL (Fibo 0.618 (จุดคัทลอสเมื่อหลุดโซน 0.500)):</b> คัทถ้าหุ้นทะลุ <b>$730.69</b> &rarr; Option <b>~$9.37 (-34.6%)</b></div>
+            <div class="tp1-row">✅ <b>TP 1 (Fibo 0.382 (ล็อกกำไร/ขยับ SL บังทุน)):</b> หุ้นแตะ <b>$732.27</b> &rarr; Option <b>~$8.56 (-30.1%)</b> [ขยับ SL บังทุนที่ $739.30]</div>
+            <div class="tp2-row">🚀 <b>TP 2 (Fibo 0.236 (เป้าถือรันกำไรคำใหญ่)):</b> หุ้นแตะ <b>$733.24</b> &rarr; Option <b>~$9.02 (-26.3%)</b></div>
+            <div class="sl-row">🛑 <b>SL (Fibo 0.618 (จุดคัทลอสเมื่อหลุดโซน 0.500)):</b> คัทถ้าหุ้นทะลุ <b>$730.69</b> &rarr; Option <b>~$7.85 (-35.9%)</b></div>
           </div>
           <div class="earn-footer">📅 สถานะงบการเงิน: SAFE (ETF Index)</div>
-        </div>
-        
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <span class="ticker-title">AMD</span>
-              <span class="badge badge-call">BUY CALL</span>
-              <span class="badge badge-watch">WATCHING</span>
-            </div>
-            <div class="price-box">
-              <div class="spot-price">$488.18</div>
-              <div class="sub-meta">EMA200: $483.15 | RVOL: 0.74x</div>
-            </div>
-          </div>
-
-          <div class="status-banner">⏳ รอราคาย่อ/เด้งมาหา Fibo 0.618 ($477.72 | ห่าง 2.14%)</div>
-
-          <div class="section-title">📐 กรอบ Fibonacci วันก่อนหน้า (2026-12-23)</div>
-          <div class="anchor-info">จุด 1: <b>Wick High ($490.21)</b> &rarr; จุด 2: <b>Body Low ($470.00)</b></div>
-          <div class="fibo-grid">
-            <div class="fibo-cell"><span>0.236</span><strong>$485.44</strong></div>
-            <div class="fibo-cell"><span>0.382</span><strong>$482.49</strong></div>
-            <div class="fibo-cell "><span>0.500</span><strong>$480.11</strong></div>
-            <div class="fibo-cell fibo-active"><span>0.618 (Golden)</span><strong>$477.72</strong></div>
-            <div class="fibo-cell"><span>0.786</span><strong>$474.32</strong></div>
-          </div>
-
-          <div class="section-title">🎫 สัญญา Option แนะนำ (Real-Time Black-Scholes ไร้ดีเลย์ 15 นาที)</div>
-          <div class="option-box">
-            <div><b>Contract:</b> <code>AMD 2026-12-28 $490.00 CALL</code> (4 DTE | &Delta; +0.47)</div>
-            <div><b>ราคาประเมินสด (Real-Time):</b> <span class="highlight-gold">~$5.77</span> (Bid $5.68 / Ask $5.86)</div>
-            <div><b>ตั้ง Limit Buy ไม่เกิน:</b> <span class="highlight-cyan">$5.88</span> (1 สัญญา)</div>
-            <div><b>รูปแบบแท่งเทียน:</b> Waiting for Pullback to Fibo (รอราคาย่อตัวแตะเส้น)</div>
-          </div>
-
-          <div class="section-title">🎯 แผนทำกำไร &amp; ตัดขาดทุน (TP / SL อ้างอิงหุ้นแม่ Real-Time)</div>
-          <div class="tpsl-list">
-            <div class="tp1-row">✅ <b>TP 1 (Fibo 0.500 (ล็อกกำไร/ขยับ SL บังทุน)):</b> หุ้นแตะ <b>$480.11</b> &rarr; Option <b>~$2.76 (-52.1%)</b> [ขยับ SL บังทุนที่ $488.18]</div>
-            <div class="tp2-row">🚀 <b>TP 2 (Fibo 0.382 (เป้าถือรันกำไรคำใหญ่)):</b> หุ้นแตะ <b>$482.49</b> &rarr; Option <b>~$3.50 (-39.4%)</b></div>
-            <div class="sl-row">🛑 <b>SL (Fibo 0.786 (จุดคัทลอสเมื่อหลุดโซน 0.618)):</b> คัทถ้าหุ้นทะลุ <b>$474.32</b> &rarr; Option <b>~$1.46 (-74.7%)</b></div>
-          </div>
-          <div class="earn-footer">📅 สถานะงบการเงิน: SAFE (งบถัดไป: 2027-02-02 / อีก 40 วัน)</div>
         </div>
         
         <div class="card">
@@ -281,8 +281,8 @@
               <span class="badge badge-watch">WATCHING</span>
             </div>
             <div class="price-box">
-              <div class="spot-price">$208.15</div>
-              <div class="sub-meta">EMA200: $207.66 | RVOL: 0.85x</div>
+              <div class="spot-price">$208.14</div>
+              <div class="sub-meta">EMA200: $207.80 | RVOL: 2.99x</div>
             </div>
           </div>
 
@@ -300,19 +300,19 @@
 
           <div class="section-title">🎫 สัญญา Option แนะนำ (Real-Time Black-Scholes ไร้ดีเลย์ 15 นาที)</div>
           <div class="option-box">
-            <div><b>Contract:</b> <code>PLTR 2026-12-31 $207.50 CALL</code> (7 DTE | &Delta; +0.55)</div>
-            <div><b>ราคาประเมินสด (Real-Time):</b> <span class="highlight-gold">~$3.99</span> (Bid $3.92 / Ask $4.07)</div>
-            <div><b>ตั้ง Limit Buy ไม่เกิน:</b> <span class="highlight-cyan">$4.09</span> (1 สัญญา)</div>
+            <div><b>Contract:</b> <code>PLTR 2026-12-31 $195.00 CALL</code> (6 DTE | &Delta; +0.89)</div>
+            <div><b>ราคาประเมินสด (Real-Time):</b> <span class="highlight-gold">~$13.92</span> (Bid $13.61 / Ask $14.22)</div>
+            <div><b>ตั้ง Limit Buy ไม่เกิน:</b> <span class="highlight-cyan">$14.24</span> (1 สัญญา)</div>
             <div><b>รูปแบบแท่งเทียน:</b> Waiting for Pullback to Fibo (รอราคาย่อตัวแตะเส้น)</div>
           </div>
 
           <div class="section-title">🎯 แผนทำกำไร &amp; ตัดขาดทุน (TP / SL อ้างอิงหุ้นแม่ Real-Time)</div>
           <div class="tpsl-list">
-            <div class="tp1-row">✅ <b>TP 1 (Fibo 0.500 (ล็อกกำไร/ขยับ SL บังทุน)):</b> หุ้นแตะ <b>$206.78</b> &rarr; Option <b>~$3.29 (-17.7%)</b> [ขยับ SL บังทุนที่ $208.15]</div>
-            <div class="tp2-row">🚀 <b>TP 2 (Fibo 0.382 (เป้าถือรันกำไรคำใหญ่)):</b> หุ้นแตะ <b>$207.19</b> &rarr; Option <b>~$3.49 (-12.6%)</b></div>
-            <div class="sl-row">🛑 <b>SL (Fibo 0.786 (จุดคัทลอสเมื่อหลุดโซน 0.618)):</b> คัทถ้าหุ้นทะลุ <b>$205.77</b> &rarr; Option <b>~$2.82 (-29.3%)</b></div>
+            <div class="tp1-row">✅ <b>TP 1 (Fibo 0.500 (ล็อกกำไร/ขยับ SL บังทุน)):</b> หุ้นแตะ <b>$206.78</b> &rarr; Option <b>~$12.72 (-8.6%)</b> [ขยับ SL บังทุนที่ $208.14]</div>
+            <div class="tp2-row">🚀 <b>TP 2 (Fibo 0.382 (เป้าถือรันกำไรคำใหญ่)):</b> หุ้นแตะ <b>$207.19</b> &rarr; Option <b>~$13.08 (-6.0%)</b></div>
+            <div class="sl-row">🛑 <b>SL (Fibo 0.786 (จุดคัทลอสเมื่อหลุดโซน 0.618)):</b> คัทถ้าหุ้นทะลุ <b>$205.77</b> &rarr; Option <b>~$11.86 (-14.8%)</b></div>
           </div>
-          <div class="earn-footer">📅 สถานะงบการเงิน: SAFE (งบถัดไป: 2027-02-01 / อีก 39 วัน)</div>
+          <div class="earn-footer">📅 สถานะงบการเงิน: SAFE (งบถัดไป: 2027-02-01 / อีก 38 วัน)</div>
         </div>
         
         <div class="card">
@@ -323,12 +323,12 @@
               <span class="badge badge-watch">WATCHING</span>
             </div>
             <div class="price-box">
-              <div class="spot-price">$737.61</div>
-              <div class="sub-meta">EMA200: $734.11 | RVOL: 1.05x</div>
+              <div class="spot-price">$737.74</div>
+              <div class="sub-meta">EMA200: $735.04 | RVOL: 4.94x</div>
             </div>
           </div>
 
-          <div class="status-banner">⏳ รอราคาย่อ/เด้งมาหา Fibo 0.618 ($728.74 | ห่าง 1.20%)</div>
+          <div class="status-banner">⏳ รอราคาย่อ/เด้งมาหา Fibo 0.618 ($728.74 | ห่าง 1.22%)</div>
 
           <div class="section-title">📐 กรอบ Fibonacci วันก่อนหน้า (2026-12-23)</div>
           <div class="anchor-info">จุด 1: <b>Wick High ($736.98)</b> &rarr; จุด 2: <b>Body Low ($723.65)</b></div>
@@ -342,19 +342,19 @@
 
           <div class="section-title">🎫 สัญญา Option แนะนำ (Real-Time Black-Scholes ไร้ดีเลย์ 15 นาที)</div>
           <div class="option-box">
-            <div><b>Contract:</b> <code>META 2026-12-28 $735.00 CALL</code> (4 DTE | &Delta; +0.58)</div>
-            <div><b>ราคาประเมินสด (Real-Time):</b> <span class="highlight-gold">~$7.55</span> (Bid $7.38 / Ask $7.72)</div>
-            <div><b>ตั้ง Limit Buy ไม่เกิน:</b> <span class="highlight-cyan">$7.74</span> (1 สัญญา)</div>
+            <div><b>Contract:</b> <code>META 2026-12-28 $735.00 CALL</code> (3 DTE | &Delta; +0.60)</div>
+            <div><b>ราคาประเมินสด (Real-Time):</b> <span class="highlight-gold">~$6.63</span> (Bid $6.48 / Ask $6.78)</div>
+            <div><b>ตั้ง Limit Buy ไม่เกิน:</b> <span class="highlight-cyan">$6.80</span> (1 สัญญา)</div>
             <div><b>รูปแบบแท่งเทียน:</b> Waiting for Pullback to Fibo (รอราคาย่อตัวแตะเส้น)</div>
           </div>
 
           <div class="section-title">🎯 แผนทำกำไร &amp; ตัดขาดทุน (TP / SL อ้างอิงหุ้นแม่ Real-Time)</div>
           <div class="tpsl-list">
-            <div class="tp1-row">✅ <b>TP 1 (Fibo 0.500 (ล็อกกำไร/ขยับ SL บังทุน)):</b> หุ้นแตะ <b>$730.32</b> &rarr; Option <b>~$4.01 (-46.9%)</b> [ขยับ SL บังทุนที่ $737.61]</div>
-            <div class="tp2-row">🚀 <b>TP 2 (Fibo 0.382 (เป้าถือรันกำไรคำใหญ่)):</b> หุ้นแตะ <b>$731.89</b> &rarr; Option <b>~$4.65 (-38.4%)</b></div>
-            <div class="sl-row">🛑 <b>SL (Fibo 0.786 (จุดคัทลอสเมื่อหลุดโซน 0.618)):</b> คัทถ้าหุ้นทะลุ <b>$726.50</b> &rarr; Option <b>~$2.71 (-64.1%)</b></div>
+            <div class="tp1-row">✅ <b>TP 1 (Fibo 0.500 (ล็อกกำไร/ขยับ SL บังทุน)):</b> หุ้นแตะ <b>$730.32</b> &rarr; Option <b>~$3.06 (-53.8%)</b> [ขยับ SL บังทุนที่ $737.74]</div>
+            <div class="tp2-row">🚀 <b>TP 2 (Fibo 0.382 (เป้าถือรันกำไรคำใหญ่)):</b> หุ้นแตะ <b>$731.89</b> &rarr; Option <b>~$3.67 (-44.6%)</b></div>
+            <div class="sl-row">🛑 <b>SL (Fibo 0.786 (จุดคัทลอสเมื่อหลุดโซน 0.618)):</b> คัทถ้าหุ้นทะลุ <b>$726.50</b> &rarr; Option <b>~$1.88 (-71.6%)</b></div>
           </div>
-          <div class="earn-footer">📅 สถานะงบการเงิน: SAFE (งบถัดไป: 2027-01-27 / อีก 34 วัน)</div>
+          <div class="earn-footer">📅 สถานะงบการเงิน: SAFE (งบถัดไป: 2027-01-27 / อีก 33 วัน)</div>
         </div>
         
         <div class="card">
@@ -365,12 +365,12 @@
               <span class="badge badge-watch">WATCHING</span>
             </div>
             <div class="price-box">
-              <div class="spot-price">$143.18</div>
-              <div class="sub-meta">EMA200: $140.13 | RVOL: 1.25x</div>
+              <div class="spot-price">$141.83</div>
+              <div class="sub-meta">EMA200: $140.86 | RVOL: 2.91x</div>
             </div>
           </div>
 
-          <div class="status-banner">⏳ รอราคาย่อ/เด้งมาหา Fibo 0.618 ($136.68 | ห่าง 4.54%)</div>
+          <div class="status-banner">⏳ รอราคาย่อ/เด้งมาหา Fibo 0.618 ($136.68 | ห่าง 3.63%)</div>
 
           <div class="section-title">📐 กรอบ Fibonacci วันก่อนหน้า (2026-12-23)</div>
           <div class="anchor-info">จุด 1: <b>Wick High ($141.15)</b> &rarr; จุด 2: <b>Body Low ($133.91)</b></div>
@@ -384,19 +384,19 @@
 
           <div class="section-title">🎫 สัญญา Option แนะนำ (Real-Time Black-Scholes ไร้ดีเลย์ 15 นาที)</div>
           <div class="option-box">
-            <div><b>Contract:</b> <code>NVDA 2026-12-28 $143.00 CALL</code> (4 DTE | &Delta; +0.54)</div>
-            <div><b>ราคาประเมินสด (Real-Time):</b> <span class="highlight-gold">~$1.41</span> (Bid $1.40 / Ask $1.42)</div>
-            <div><b>ตั้ง Limit Buy ไม่เกิน:</b> <span class="highlight-cyan">$1.44</span> (1 สัญญา)</div>
+            <div><b>Contract:</b> <code>NVDA 2026-12-28 $141.00 CALL</code> (3 DTE | &Delta; +0.61)</div>
+            <div><b>ราคาประเมินสด (Real-Time):</b> <span class="highlight-gold">~$1.82</span> (Bid $1.79 / Ask $1.85)</div>
+            <div><b>ตั้ง Limit Buy ไม่เกิน:</b> <span class="highlight-cyan">$1.87</span> (1 สัญญา)</div>
             <div><b>รูปแบบแท่งเทียน:</b> Waiting for Pullback to Fibo (รอราคาย่อตัวแตะเส้น)</div>
           </div>
 
           <div class="section-title">🎯 แผนทำกำไร &amp; ตัดขาดทุน (TP / SL อ้างอิงหุ้นแม่ Real-Time)</div>
           <div class="tpsl-list">
-            <div class="tp1-row">✅ <b>TP 1 (Fibo 0.500 (ล็อกกำไร/ขยับ SL บังทุน)):</b> หุ้นแตะ <b>$137.53</b> &rarr; Option <b>~$0.06 (-96.0%)</b> [ขยับ SL บังทุนที่ $143.18]</div>
-            <div class="tp2-row">🚀 <b>TP 2 (Fibo 0.382 (เป้าถือรันกำไรคำใหญ่)):</b> หุ้นแตะ <b>$138.38</b> &rarr; Option <b>~$0.11 (-92.5%)</b></div>
-            <div class="sl-row">🛑 <b>SL (Fibo 0.786 (จุดคัทลอสเมื่อหลุดโซน 0.618)):</b> คัทถ้าหุ้นทะลุ <b>$135.46</b> &rarr; Option <b>~$0.01 (-99.3%)</b></div>
+            <div class="tp1-row">✅ <b>TP 1 (Fibo 0.500 (ล็อกกำไร/ขยับ SL บังทุน)):</b> หุ้นแตะ <b>$137.53</b> &rarr; Option <b>~$0.25 (-86.0%)</b> [ขยับ SL บังทุนที่ $141.83]</div>
+            <div class="tp2-row">🚀 <b>TP 2 (Fibo 0.382 (เป้าถือรันกำไรคำใหญ่)):</b> หุ้นแตะ <b>$138.38</b> &rarr; Option <b>~$0.41 (-77.3%)</b></div>
+            <div class="sl-row">🛑 <b>SL (Fibo 0.786 (จุดคัทลอสเมื่อหลุดโซน 0.618)):</b> คัทถ้าหุ้นทะลุ <b>$135.46</b> &rarr; Option <b>~$0.06 (-96.6%)</b></div>
           </div>
-          <div class="earn-footer">📅 สถานะงบการเงิน: SAFE (งบถัดไป: 2027-02-24 / อีก 62 วัน)</div>
+          <div class="earn-footer">📅 สถานะงบการเงิน: SAFE (งบถัดไป: 2027-02-24 / อีก 61 วัน)</div>
         </div>
         
         <div class="card">
@@ -407,12 +407,12 @@
               <span class="badge badge-watch">WATCHING</span>
             </div>
             <div class="price-box">
-              <div class="spot-price">$344.89</div>
-              <div class="sub-meta">EMA200: $343.18 | RVOL: 0.14x</div>
+              <div class="spot-price">$345.74</div>
+              <div class="sub-meta">EMA200: $343.79 | RVOL: 5.50x</div>
             </div>
           </div>
 
-          <div class="status-banner">⏳ รอราคาย่อ/เด้งมาหา Fibo 0.618 ($342.17 | ห่าง 0.79%)</div>
+          <div class="status-banner">⏳ รอราคาย่อ/เด้งมาหา Fibo 0.618 ($342.17 | ห่าง 1.03%)</div>
 
           <div class="section-title">📐 กรอบ Fibonacci วันก่อนหน้า (2026-12-23)</div>
           <div class="anchor-info">จุด 1: <b>Wick High ($343.11)</b> &rarr; จุด 2: <b>Body Low ($341.59)</b></div>
@@ -426,19 +426,19 @@
 
           <div class="section-title">🎫 สัญญา Option แนะนำ (Real-Time Black-Scholes ไร้ดีเลย์ 15 นาที)</div>
           <div class="option-box">
-            <div><b>Contract:</b> <code>AAPL 2026-12-28 $342.50 CALL</code> (4 DTE | &Delta; +0.58)</div>
-            <div><b>ราคาประเมินสด (Real-Time):</b> <span class="highlight-gold">~$6.65</span> (Bid $6.53 / Ask $6.77)</div>
-            <div><b>ตั้ง Limit Buy ไม่เกิน:</b> <span class="highlight-cyan">$6.79</span> (1 สัญญา)</div>
+            <div><b>Contract:</b> <code>AAPL 2026-12-28 $327.50 CALL</code> (3 DTE | &Delta; +0.95)</div>
+            <div><b>ราคาประเมินสด (Real-Time):</b> <span class="highlight-gold">~$18.59</span> (Bid $18.25 / Ask $18.94)</div>
+            <div><b>ตั้ง Limit Buy ไม่เกิน:</b> <span class="highlight-cyan">$18.96</span> (1 สัญญา)</div>
             <div><b>รูปแบบแท่งเทียน:</b> Waiting for Pullback to Fibo (รอราคาย่อตัวแตะเส้น)</div>
           </div>
 
           <div class="section-title">🎯 แผนทำกำไร &amp; ตัดขาดทุน (TP / SL อ้างอิงหุ้นแม่ Real-Time)</div>
           <div class="tpsl-list">
-            <div class="tp1-row">✅ <b>TP 1 (Fibo 0.500 (ล็อกกำไร/ขยับ SL บังทุน)):</b> หุ้นแตะ <b>$342.35</b> &rarr; Option <b>~$5.26 (-20.9%)</b> [ขยับ SL บังทุนที่ $344.89]</div>
-            <div class="tp2-row">🚀 <b>TP 2 (Fibo 0.382 (เป้าถือรันกำไรคำใหญ่)):</b> หุ้นแตะ <b>$342.53</b> &rarr; Option <b>~$5.35 (-19.5%)</b></div>
-            <div class="sl-row">🛑 <b>SL (Fibo 0.786 (จุดคัทลอสเมื่อหลุดโซน 0.618)):</b> คัทถ้าหุ้นทะลุ <b>$341.92</b> &rarr; Option <b>~$5.04 (-24.1%)</b></div>
+            <div class="tp1-row">✅ <b>TP 1 (Fibo 0.500 (ล็อกกำไร/ขยับ SL บังทุน)):</b> หุ้นแตะ <b>$342.35</b> &rarr; Option <b>~$15.43 (-17.0%)</b> [ขยับ SL บังทุนที่ $345.74]</div>
+            <div class="tp2-row">🚀 <b>TP 2 (Fibo 0.382 (เป้าถือรันกำไรคำใหญ่)):</b> หุ้นแตะ <b>$342.53</b> &rarr; Option <b>~$15.59 (-16.1%)</b></div>
+            <div class="sl-row">🛑 <b>SL (Fibo 0.786 (จุดคัทลอสเมื่อหลุดโซน 0.618)):</b> คัทถ้าหุ้นทะลุ <b>$341.92</b> &rarr; Option <b>~$15.04 (-19.1%)</b></div>
           </div>
-          <div class="earn-footer">📅 สถานะงบการเงิน: SAFE (งบถัดไป: 2027-01-28 / อีก 35 วัน)</div>
+          <div class="earn-footer">📅 สถานะงบการเงิน: SAFE (งบถัดไป: 2027-01-28 / อีก 34 วัน)</div>
         </div>
         
     </div>
